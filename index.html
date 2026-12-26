@@ -16,6 +16,8 @@
       --muted: #9fb0a8;
       --accent: #22c55e;
       --accent-soft: rgba(34, 197, 94, 0.16);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.16);
       --border: rgba(255, 255, 255, 0.1);
       --radius: 16px;
       --pad: 14px;
@@ -69,10 +71,11 @@
     .bar > div { height: 100%; background: var(--accent); transition: width 0.2s; }
     .check-item, .agenda-item {
       display: flex; justify-content: space-between; align-items: center;
-      gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border);
+      gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap;
     }
     .check-item:last-child, .agenda-item:last-child { border-bottom: 0; }
     .pill { font-size: 0.76rem; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .pill.warn { background: var(--warn-soft); color: var(--warn); }
     .drawer { display: none; }
     .drawer.open { display: block; }
     .swatches { display: flex; gap: 8px; margin-top: 8px; }
@@ -97,6 +100,7 @@
       padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem;
     }
     .order-row:last-child { border-bottom: 0; }
+    .edit-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
     .toast {
       position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
       background: var(--surface-2); border: 1px solid var(--accent);
@@ -114,6 +118,7 @@
       </div>
       <div class="row">
         <button id="btnStyle" type="button">Stijl &amp; Indeling</button>
+        <button id="btnSync" type="button">Agenda-sync</button>
         <button id="btnPro" type="button">Pro</button>
       </div>
     </header>
@@ -139,6 +144,21 @@
         <div class="muted" style="margin:2px 0 6px;">Pas de volgorde van blokken aan.</div>
         <div id="orderList"></div>
       </div>
+    </section>
+
+    <section class="card drawer" id="syncDrawer" style="margin-bottom:0;">
+      <strong>Telefoonagenda ↔ Gedaan?</strong>
+      <p class="muted" style="margin-top:4px;">Importeer .ics-bestanden vanuit je telefoonagenda en exporteer/update .ics-afspraken (met verhoogde SEQUENCE).</p>
+      <div class="grid-form">
+        <select id="syncMode">
+          <option value="ics">Modus: .ics bestand (lokaal)</option>
+          <option value="webhook">Modus: Webhook / API</option>
+        </select>
+        <input id="webhookUrl" placeholder="Optionele webhook URL (https://...)" />
+        <button class="primary" id="btnFlushQueue" type="button">Verwerk wachtrij</button>
+        <button id="btnClearQueue" type="button">Wis wachtrij</button>
+      </div>
+      <div class="muted" id="syncQueueSummary" style="margin-top:8px;"></div>
     </section>
 
     <section class="card drawer" id="proDrawer" style="margin-bottom:0;">
@@ -175,18 +195,21 @@
       calMonth: new Date().getMonth(),
       calCollapsed: false,
       sectionOrder: ["calendar", "main"],
+      editingAgendaId: null,
+      syncConfig: { mode: "ics", webhookUrl: "" },
+      pendingCalendarSync: [],
       habits: [
         { id: "h1", title: "Deur op slot", cadence: "Dagelijks", doneAt: "08:12" },
         { id: "h2", title: "Vitamines gepakt", cadence: "Dagelijks", doneAt: "" },
         { id: "h3", title: "Planten water geven", cadence: "Elke 14 dagen", doneAt: "" }
       ],
       agenda: [
-        { id: "a1", date: todayStr, time: "18:30", title: "Etentje voorbereiden", tag: "Eigen" }
+        { id: "a1", uid: "gedaan-a1@local", sequence: 0, date: todayStr, time: "18:30", location: "", title: "Etentje voorbereiden", tag: "Eigen", source: "local" }
       ],
       items: [
         {
           id: "i1", kind: "proposal", group: "Familie", title: "Etentje bij De Boer",
-          date: todayStr, time: "19:00",
+          date: todayStr, time: "19:00", location: "Restaurant De Boer",
           votes: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "yes" }, confirmed: false
         },
         {
@@ -207,8 +230,8 @@
     };
 
     function cloneDefault() { return JSON.parse(JSON.stringify(defaultState)); }
-
     let state = loadState();
+
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
@@ -217,6 +240,8 @@
         return {
           ...cloneDefault(),
           ...p,
+          syncConfig: { ...defaultState.syncConfig, ...(p.syncConfig || {}) },
+          pendingCalendarSync: Array.isArray(p.pendingCalendarSync) ? p.pendingCalendarSync : [],
           sectionOrder: Array.isArray(p.sectionOrder) && p.sectionOrder.length === 2 ? p.sectionOrder : ["calendar", "main"],
           habits: Array.isArray(p.habits) ? p.habits : cloneDefault().habits,
           agenda: Array.isArray(p.agenda) ? p.agenda : cloneDefault().agenda,
@@ -239,7 +264,116 @@
       el.textContent = msg;
       el.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { el.style.display = "none"; }, 2200);
+      showToast._t = setTimeout(() => { el.style.display = "none"; }, 2400);
+    }
+
+    function escapeIcs(str) {
+      return String(str || "").replace(/\/g, "\\").replace(/;/g, "\;").replace(/,/g, "\,").replace(/
+/g, "\n");
+    }
+
+    function buildIcsEvent(ev) {
+      const dClean = (ev.date || todayStr).replace(/-/g, "");
+      const tParts = (ev.time || "19:00").split(":");
+      const hh = String(tParts[0] || "19").padStart(2, "0");
+      const mm = String(tParts[1] || "00").padStart(2, "0");
+      const dtStart = `${dClean}T${hh}${mm}00`;
+      const endH = String((Number(hh) + 1) % 24).padStart(2, "0");
+      const dtEnd = `${dClean}T${endH}${mm}00`;
+      const nowStamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+      const uid = ev.uid || `${ev.id || "ev"}@gedaan.app`;
+      const seq = Number(ev.sequence || 0);
+      const lines = [
+        "BEGIN:VCALENDAR",
+        "VERSION:2.0",
+        "PRODID:-//Gedaan PWA//NL",
+        "BEGIN:VEVENT",
+        `UID:${escapeIcs(uid)}`,
+        `DTSTAMP:${nowStamp}`,
+        `DTSTART:${dtStart}`,
+        `DTEND:${dtEnd}`,
+        `SEQUENCE:${seq}`,
+        `SUMMARY:${escapeIcs(ev.title || "Afspraak")}`
+      ];
+      if (ev.location) lines.push(`LOCATION:${escapeIcs(ev.location)}`);
+      lines.push("END:VEVENT", "END:VCALENDAR");
+      return lines.join("
+");
+    }
+
+    function downloadIcs(ev) {
+      const blob = new Blob([buildIcsEvent(ev)], { type: "text/calendar;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${(ev.title || "afspraak").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function queueCalendarSync(action, entry) {
+      state.pendingCalendarSync.push({
+        id: "q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        action,
+        entryId: entry.id,
+        uid: entry.uid,
+        sequence: Number(entry.sequence || 0),
+        status: state.syncConfig.mode === "webhook" && state.syncConfig.webhookUrl ? "wacht op sync" : "ics klaar",
+        createdAt: new Date().toISOString()
+      });
+    }
+
+    function parseIcsText(icsText) {
+      const unfolded = icsText.replace(/
+?
+[ 	]/g, "");
+      const blocks = unfolded.split(/BEGIN:VEVENT/i).slice(1);
+      const parsed = [];
+      for (const block of blocks) {
+        const endIdx = block.search(/END:VEVENT/i);
+        const body = endIdx >= 0 ? block.slice(0, endIdx) : block;
+        const getField = (name) => {
+          const m = body.match(new RegExp(`^${name}(?:;[^:\r\n]+)?:([^\r\n]*)`, "im"));
+          return m ? m[1].trim().replace(/\n/g, " ").replace(/\,/g, ",").replace(/\;/g, ";") : "";
+        };
+        const summary = getField("SUMMARY");
+        const dtstart = getField("DTSTART");
+        const uid = getField("UID") || `ics-${Date.now()}-${parsed.length}`;
+        const location = getField("LOCATION");
+        const dm = dtstart.match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
+        if (!dm) continue;
+        const date = `${dm[1]}-${dm[2]}-${dm[3]}`;
+        const time = dm[4] && dm[5] ? `${dm[4]}:${dm[5]}` : "09:00";
+        parsed.push({ uid, date, time, location, title: summary || "Telefoonafspraak" });
+      }
+      return parsed;
+    }
+
+    function importIcsEvents(icsText) {
+      const incoming = parseIcsText(icsText);
+      let added = 0;
+      for (const ev of incoming) {
+        const exists = state.agenda.some(
+          e => (e.uid && e.uid === ev.uid) || (e.date === ev.date && e.time === ev.time && e.title === ev.title)
+        );
+        if (!exists) {
+          state.agenda.push({
+            id: "ics_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
+            uid: ev.uid,
+            sequence: 0,
+            date: ev.date,
+            time: ev.time,
+            location: ev.location || "",
+            title: ev.title,
+            tag: "Telefoon",
+            source: "ics"
+          });
+          added++;
+        }
+      }
+      return { total: incoming.length, added };
     }
 
     function applyTheme() {
@@ -250,13 +384,22 @@
       document.body.classList.add(state.cardStyle);
       const cs = document.getElementById("cardStyle");
       const ds = document.getElementById("densitySel");
+      const sm = document.getElementById("syncMode");
+      const wu = document.getElementById("webhookUrl");
       const sub = document.getElementById("subStatus");
+      const qs = document.getElementById("syncQueueSummary");
       if (cs) cs.value = state.cardStyle;
       if (ds) ds.value = state.density;
+      if (sm) sm.value = state.syncConfig.mode;
+      if (wu) wu.value = state.syncConfig.webhookUrl;
       if (sub) {
-        sub.textContent = state.pro
-          ? "Pro actief • Lokaal opgeslagen"
-          : "Gratis basis • Lokaal opgeslagen";
+        const qCount = state.pendingCalendarSync.length;
+        sub.textContent = (state.pro ? "Pro actief" : "Gratis basis") + (qCount ? ` • ${qCount} in sync-wachtrij` : " • Lokaal opgeslagen");
+      }
+      if (qs) {
+        qs.textContent = state.pendingCalendarSync.length
+          ? `Wachtrij (${state.pendingCalendarSync.length}): ` + state.pendingCalendarSync.slice(-3).map(q => `${q.action} (${q.status})`).join(" • ")
+          : "Geen openstaande sync-items.";
       }
       renderOrderControls();
     }
@@ -289,8 +432,7 @@
     }
 
     function dateHasEvents(dateStr) {
-      return state.agenda.some(e => e.date === dateStr) ||
-             state.items.some(i => i.date === dateStr);
+      return state.agenda.some(e => e.date === dateStr) || state.items.some(i => i.date === dateStr);
     }
 
     function buildCalendarCard() {
@@ -348,32 +490,33 @@
         state.selectedDate = todayStr;
         saveState();
       };
-      card.querySelector("#calToggle").onclick = () => {
-        state.calCollapsed = !state.calCollapsed;
-        saveState();
-      };
+      card.querySelector("#calToggle").onclick = () => { state.calCollapsed = !state.calCollapsed; saveState(); };
       card.querySelectorAll("[data-caldate]").forEach(btn => {
-        btn.onclick = () => {
-          state.selectedDate = btn.dataset.caldate;
-          saveState();
-        };
+        btn.onclick = () => { state.selectedDate = btn.dataset.caldate; saveState(); };
       });
       return card;
     }
 
-    function syncToAgenda(item, labelDate, labelTime, extraTag) {
+    function syncToAgenda(item, labelDate, labelTime, extraTag, locationStr) {
       const existingIdx = state.agenda.findIndex(e => e.sourceId === item.id);
+      const prevSeq = existingIdx >= 0 ? Number(state.agenda[existingIdx].sequence || 0) : -1;
       const entry = {
         id: existingIdx >= 0 ? state.agenda[existingIdx].id : "a_" + Date.now(),
+        uid: existingIdx >= 0 ? state.agenda[existingIdx].uid : `gedaan-${item.id}@local`,
+        sequence: prevSeq + 1,
         sourceId: item.id,
         date: labelDate,
         time: labelTime || "19:00",
+        location: locationStr || item.location || "",
         title: item.title,
-        tag: extraTag || item.group
+        tag: extraTag || item.group,
+        source: "samen"
       };
       if (existingIdx >= 0) state.agenda[existingIdx] = entry;
       else state.agenda.push(entry);
       item.confirmed = true;
+      queueCalendarSync(existingIdx >= 0 ? "update" : "create", entry);
+      return entry;
     }
 
     function whatsappText(item) {
@@ -385,10 +528,13 @@
           `Verzamelen: ${item.gatherTime} | Start: ${item.startTime} | ${item.location}`,
           `Aanwezig (${yes.length}): ${yes.join(", ") || "-"}`,
           `Afwezig (${no.length}): ${no.join(", ") || "-"}`
-        ].join("\n");
+        ].join("
+");
       }
       if (item.kind === "poll") {
-        return `${item.title} (${item.group})\n` + item.options.map(o => `- ${o.label}: ${o.votes.length} stemmen`).join("\n");
+        return `${item.title} (${item.group})
+` + item.options.map(o => `- ${o.label}: ${o.votes.length} stemmen`).join("
+");
       }
       return `${item.title} (${item.group}) op ${item.date} om ${item.time}`;
     }
@@ -474,15 +620,42 @@
         <div class="card">
           <div class="row" style="justify-content:space-between;">
             <strong>Dagplanner (${state.selectedDate})</strong>
-            <input type="date" id="agendaDate" value="${state.selectedDate}" />
+            <div class="row">
+              <input type="date" id="agendaDate" value="${state.selectedDate}" />
+              <label class="row small" style="border:1px solid var(--border);border-radius:10px;padding:6px 10px;cursor:pointer;">
+                Importeer .ics
+                <input type="file" id="icsInput" accept=".ics,text/calendar" style="display:none;" />
+              </label>
+            </div>
           </div>
           <div style="margin-top:10px;">
-            ${items.map(e => `
-              <div class="agenda-item">
-                <div><strong>${e.time}</strong> • ${e.title}</div>
-                <span class="pill">${e.tag}</span>
-              </div>
-            `).join("") || `<div class="muted" style="padding:10px 0;">Geen afspraken op deze dag.</div>`}
+            ${items.map(e => {
+              const isEditing = state.editingAgendaId === e.id;
+              return `
+                <div class="agenda-item">
+                  <div style="flex:1;min-width:190px;">
+                    <div><strong>${e.time}</strong> • ${e.title} <span class="pill">${e.tag}</span></div>
+                    <div class="muted">${e.location ? e.location + " • " : ""}seq ${e.sequence || 0}</div>
+                  </div>
+                  <div class="row">
+                    <button type="button" class="small" data-edit-ag="${e.id}">Bewerk</button>
+                    <button type="button" class="small" data-ics-ag="${e.id}">.ics</button>
+                  </div>
+                  ${isEditing ? `
+                    <div class="edit-box full">
+                      <div class="grid-form">
+                        <input id="edTitle" value="${e.title.replace(/"/g, "&quot;")}" />
+                        <input type="date" id="edDate" value="${e.date}" />
+                        <input type="time" id="edTime" value="${e.time}" />
+                        <input id="edLoc" value="${(e.location || "").replace(/"/g, "&quot;")}" placeholder="Locatie" />
+                        <button type="button" class="primary" id="saveEditAg">Opslaan + .ics</button>
+                        <button type="button" id="cancelEditAg">Annuleren</button>
+                      </div>
+                    </div>
+                  ` : ""}
+                </div>
+              `;
+            }).join("") || `<div class="muted" style="padding:10px 0;">Geen afspraken op deze dag.</div>`}
           </div>
         </div>
         <div class="card">
@@ -490,17 +663,77 @@
           <div class="grid-form">
             <input type="time" id="agTime" value="10:00" />
             <input id="agTitle" placeholder="Titel afspraak" />
-            <button class="primary full" id="addAg" type="button">Opslaan in agenda</button>
+            <input id="agLoc" class="full" placeholder="Locatie (optioneel)" />
+            <button class="primary full" id="addAg" type="button">Opslaan + .ics klaarzetten</button>
           </div>
         </div>
       `;
+
       view.querySelector("#agendaDate").onchange = e => { state.selectedDate = e.target.value; saveState(); };
+      view.querySelector("#icsInput").onchange = async e => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const text = await file.text();
+        const res = importIcsEvents(text);
+        showToast(`.ics verwerkt: ${res.added} nieuw van ${res.total}`);
+        saveState();
+      };
       view.querySelector("#addAg").onclick = () => {
         const title = view.querySelector("#agTitle").value.trim();
         if (!title) return;
-        state.agenda.push({ id: "a_" + Date.now(), date: state.selectedDate, time: view.querySelector("#agTime").value || "10:00", title, tag: "Eigen" });
+        const entry = {
+          id: "a_" + Date.now(),
+          uid: `gedaan-${Date.now()}@local`,
+          sequence: 0,
+          date: state.selectedDate,
+          time: view.querySelector("#agTime").value || "10:00",
+          location: view.querySelector("#agLoc").value.trim(),
+          title,
+          tag: "Eigen",
+          source: "local"
+        };
+        state.agenda.push(entry);
+        queueCalendarSync("create", entry);
+        downloadIcs(entry);
+        showToast("Opgeslagen & .ics gedownload");
         saveState();
       };
+      view.querySelectorAll("[data-ics-ag]").forEach(b => {
+        b.onclick = () => {
+          const ev = state.agenda.find(x => x.id === b.dataset.icsAg);
+          if (!ev) return;
+          downloadIcs(ev);
+          showToast(".ics gedownload voor telefoonagenda");
+        };
+      });
+      view.querySelectorAll("[data-edit-ag]").forEach(b => {
+        b.onclick = () => {
+          state.editingAgendaId = state.editingAgendaId === b.dataset.editAg ? null : b.dataset.editAg;
+          saveState();
+        };
+      });
+      const saveBtn = view.querySelector("#saveEditAg");
+      if (saveBtn) {
+        saveBtn.onclick = () => {
+          const ev = state.agenda.find(x => x.id === state.editingAgendaId);
+          if (!ev) return;
+          ev.title = view.querySelector("#edTitle").value.trim() || ev.title;
+          ev.date = view.querySelector("#edDate").value || ev.date;
+          ev.time = view.querySelector("#edTime").value || ev.time;
+          ev.location = view.querySelector("#edLoc").value.trim();
+          ev.sequence = Number(ev.sequence || 0) + 1;
+          state.selectedDate = ev.date;
+          state.editingAgendaId = null;
+          queueCalendarSync("update", ev);
+          downloadIcs(ev);
+          showToast("Bijgewerkt (SEQUENCE +1) & .ics klaar");
+          saveState();
+        };
+      }
+      const cancelBtn = view.querySelector("#cancelEditAg");
+      if (cancelBtn) {
+        cancelBtn.onclick = () => { state.editingAgendaId = null; saveState(); };
+      }
     }
 
     function renderSamen(view) {
@@ -512,7 +745,9 @@
           </div>
         </div>
         ${state.items.map(item => {
-          const conflicts = item.date ? state.agenda.filter(e => e.date === item.date && e.sourceId !== item.id).length : 0;
+          const phoneConflicts = item.date
+            ? state.agenda.filter(e => e.date === item.date && e.sourceId !== item.id).length
+            : 0;
           if (item.kind === "training") {
             const yesCount = Object.values(item.attendance).filter(v => v === "yes").length;
             return `
@@ -522,11 +757,14 @@
                   <span class="pill">${item.group} • Training</span>
                 </div>
                 <div class="muted" style="margin:4px 0 8px;">${item.date} • Verzamelen ${item.gatherTime} • Start ${item.startTime} • ${item.location}</div>
-                <div class="muted">Aanwezig: ${yesCount} (min. ${item.minAttendees}) ${conflicts ? "• Conflict op agenda" : ""}</div>
+                <div class="row" style="margin-bottom:6px;">
+                  <span class="muted">Aanwezig: ${yesCount} (min. ${item.minAttendees})</span>
+                  ${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}
+                </div>
                 <div class="row" style="margin-top:8px;">
                   ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.attendance[state.activeMember] === st ? "active" : ""}" data-att="${item.id}:${st}">${st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig"}</button>`).join("")}
                   <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
-                  <button type="button" class="primary" data-conf-tr="${item.id}">${item.confirmed ? "Bijgewerkt" : "In agenda"}</button>
+                  <button type="button" class="primary" data-conf-tr="${item.id}">${item.confirmed ? "Bijgewerkt + .ics" : "In agenda"}</button>
                 </div>
               </div>`;
           }
@@ -556,7 +794,10 @@
                 <strong>${item.title}</strong>
                 <span class="pill">${item.group} • 1 datum</span>
               </div>
-              <div class="muted" style="margin:4px 0 8px;">${item.date} om ${item.time} ${conflicts ? "• Conflict op agenda" : ""}</div>
+              <div class="row" style="margin:4px 0 8px;">
+                <span class="muted">${item.date} om ${item.time}</span>
+                ${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}
+              </div>
               <div class="row">
                 ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.votes[state.activeMember] === st ? "active" : ""}" data-prop="${item.id}:${st}">${st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet"}</button>`).join("")}
                 <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
@@ -585,21 +826,24 @@
       });
       view.querySelectorAll("[data-conf-prop]").forEach(b => b.onclick = () => {
         const it = state.items.find(x => x.id === b.dataset.confProp);
-        syncToAgenda(it, it.date, it.time, "Samen • " + it.group);
-        showToast("Toegevoegd aan Agenda");
+        const ev = syncToAgenda(it, it.date, it.time, "Samen • " + it.group, it.location);
+        downloadIcs(ev);
+        showToast("In Agenda & .ics klaar");
         saveState();
       });
       view.querySelectorAll("[data-conf-poll]").forEach(b => b.onclick = () => {
         const it = state.items.find(x => x.id === b.dataset.confPoll);
         const best = [...it.options].sort((a, b2) => b2.votes.length - a.votes.length)[0];
-        syncToAgenda(it, best.date || state.selectedDate, "13:00", "Poll • " + best.label);
-        showToast("Beste optie in Agenda gezet");
+        const ev = syncToAgenda(it, best.date || state.selectedDate, "13:00", "Poll • " + best.label, "");
+        downloadIcs(ev);
+        showToast("Beste optie in Agenda & .ics klaar");
         saveState();
       });
       view.querySelectorAll("[data-conf-tr]").forEach(b => b.onclick = () => {
         const it = state.items.find(x => x.id === b.dataset.confTr);
-        syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group);
-        showToast("Training in Agenda gezet");
+        const ev = syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group, it.location);
+        downloadIcs(ev);
+        showToast("Training in Agenda & .ics klaar");
         saveState();
       });
       view.querySelectorAll("[data-wa]").forEach(b => b.onclick = async () => {
@@ -622,11 +866,46 @@
       d.onclick = () => { state.accent = hex; saveState(); };
       sw.appendChild(d);
     });
-    document.getElementById("btnStyle").onclick = () => document.getElementById("styleDrawer").classList.toggle("open");
-    document.getElementById("btnPro").onclick = () => document.getElementById("proDrawer").classList.toggle("open");
+
+    function closeDrawersExcept(keepId) {
+      ["styleDrawer", "syncDrawer", "proDrawer"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (id === keepId) el.classList.toggle("open");
+        else el.classList.remove("open");
+      });
+    }
+
+    document.getElementById("btnStyle").onclick = () => closeDrawersExcept("styleDrawer");
+    document.getElementById("btnSync").onclick = () => closeDrawersExcept("syncDrawer");
+    document.getElementById("btnPro").onclick = () => closeDrawersExcept("proDrawer");
     document.getElementById("btnTheme").onclick = () => { state.light = !state.light; saveState(); };
     document.getElementById("cardStyle").onchange = e => { state.cardStyle = e.target.value; saveState(); };
     document.getElementById("densitySel").onchange = e => { state.density = e.target.value; saveState(); };
+    document.getElementById("syncMode").onchange = e => { state.syncConfig.mode = e.target.value; saveState(); };
+    document.getElementById("webhookUrl").onchange = e => { state.syncConfig.webhookUrl = e.target.value.trim(); saveState(); };
+    document.getElementById("btnClearQueue").onclick = () => { state.pendingCalendarSync = []; showToast("Wachtrij gewist"); saveState(); };
+    document.getElementById("btnFlushQueue").onclick = async () => {
+      if (!state.pendingCalendarSync.length) { showToast("Geen items in wachtrij"); return; }
+      if (state.syncConfig.mode === "webhook" && state.syncConfig.webhookUrl) {
+        try {
+          const res = await fetch(state.syncConfig.webhookUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ queue: state.pendingCalendarSync })
+          });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          state.pendingCalendarSync = [];
+          showToast("Webhook gesynchroniseerd");
+        } catch {
+          showToast("Webhook mislukt; items blijven in wachtrij");
+        }
+      } else {
+        state.pendingCalendarSync = state.pendingCalendarSync.map(q => ({ ...q, status: "ics klaar" }));
+        showToast("Gebruik .ics-knoppen per afspraak");
+      }
+      saveState();
+    };
     document.getElementById("btnTogglePro").onclick = () => {
       state.pro = !state.pro;
       showToast(state.pro ? "Test-Pro aan" : "Test-Pro uit");
