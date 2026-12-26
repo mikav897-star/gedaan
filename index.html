@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#10b981" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Gedaan?" />
-  <title>Gedaan? — Checks, Agenda & Samen</title>
+  <title>Gedaan? — Checks, Agenda, Samen &amp; Gezin</title>
   <style>
     :root {
       --bg: #080d0b;
@@ -55,7 +55,7 @@
       padding: calc(18px + env(safe-area-inset-top)) 14px calc(108px + env(safe-area-inset-bottom));
       -webkit-font-smoothing: antialiased;
     }
-    .app { max-width: 740px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
+    .app { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
 
     header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 4px 2px; }
     .brand { display: flex; align-items: center; gap: 12px; }
@@ -93,6 +93,15 @@
     button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
     button.danger { background: var(--danger-soft); border-color: rgba(251, 113, 133, 0.4); color: var(--danger); }
 
+    .mode-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 8px 12px; box-shadow: var(--shadow);
+    }
+    .mode-switch { display: inline-flex; gap: 6px; background: var(--surface-2); padding: 4px; border-radius: 14px; }
+    .mode-btn { padding: 6px 12px; border-radius: 10px; border: 1px solid transparent; background: transparent; color: var(--muted); font-size: 0.85rem; }
+    .mode-btn.active { background: var(--accent-soft); border-color: rgba(16, 185, 129, 0.4); color: var(--accent); }
+
     .kpi-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
     .kpi {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
@@ -110,7 +119,8 @@
       background: var(--surface); padding: 6px; border-radius: var(--radius);
       border: 1px solid var(--border); box-shadow: var(--shadow);
     }
-    .tab { background: transparent; border-color: transparent; color: var(--muted); padding: 10px; }
+    .tabs.four { grid-template-columns: repeat(4, 1fr); }
+    .tab { background: transparent; border-color: transparent; color: var(--muted); padding: 10px 6px; font-size: 0.9rem; }
     .tab.active { background: var(--accent-soft); border-color: rgba(16, 185, 129, 0.38); color: var(--accent); }
 
     .card {
@@ -134,6 +144,8 @@
     .pill.warn { background: var(--warn-soft); color: var(--warn); }
     .pill.streak { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
     .pill.prio { background: rgba(244, 63, 94, 0.16); color: #fda4af; }
+    .pill.role { background: rgba(168, 85, 247, 0.18); color: #d8b4fe; }
+    body.light .pill.role { color: #6b21a8; }
 
     .drawer { display: none; }
     .drawer.open { display: block; }
@@ -183,11 +195,12 @@
       display: none; z-index: 50; gap: 10px; align-items: center;
     }
     .toast.show { display: inline-flex; }
-    @media (max-width: 540px) {
+    @media (max-width: 580px) {
       .grid-form { grid-template-columns: 1fr; }
       .kpi-strip { gap: 6px; }
       .kpi { padding: 10px; }
       .kpi-val { font-size: 1.08rem; }
+      .tabs.four { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
 </head>
@@ -200,7 +213,7 @@
           <h1>Gedaan?</h1>
           <div class="sub-row">
             <span class="status-dot"></span>
-            <span class="muted" id="subStatus">Lokaal opgeslagen • Studio Complete</span>
+            <span class="muted" id="subStatus">Lokaal opgeslagen • Alles-in-1 Test</span>
           </div>
         </div>
       </div>
@@ -211,10 +224,22 @@
       </div>
     </header>
 
+    <section class="mode-bar">
+      <div class="mode-switch" role="tablist" aria-label="Modus">
+        <button type="button" class="mode-btn" id="modeSolo">Persoonlijk</button>
+        <button type="button" class="mode-btn" id="modeFamily">Gezin (test)</button>
+      </div>
+      <div class="row" id="familyQuickBar" style="display:none;">
+        <span class="muted">Profiel:</span>
+        <select id="famProfileSel"></select>
+        <span class="pill role" id="famRoleBadge">Ouder</span>
+      </div>
+    </section>
+
     <section class="kpi-strip" id="kpiStrip">
-      <div class="kpi"><div class="kpi-label">Vandaag</div><div class="kpi-val" id="kpiDone">0/0</div></div>
-      <div class="kpi"><div class="kpi-label">Dag-afspraken</div><div class="kpi-val" id="kpiAgenda">0</div></div>
-      <div class="kpi"><div class="kpi-label">Samen open</div><div class="kpi-val" id="kpiSamen">0</div></div>
+      <div class="kpi"><div class="kpi-label" id="kpi1Label">Vandaag</div><div class="kpi-val" id="kpiDone">0/0</div></div>
+      <div class="kpi"><div class="kpi-label" id="kpi2Label">Dag-afspraken</div><div class="kpi-val" id="kpiAgenda">0</div></div>
+      <div class="kpi"><div class="kpi-label" id="kpi3Label">Samen open</div><div class="kpi-val" id="kpiSamen">0</div></div>
     </section>
 
     <section class="card drawer" id="styleDrawer">
@@ -279,7 +304,7 @@
 
   <script>
     (function() {
-      var STORAGE_KEY = "gedaan_pwa_v8";
+      var STORAGE_KEY = "gedaan_pwa_v9_allinone";
       var ACCENTS = ["#10b981", "#0ea5e9", "#6366f1", "#f97316", "#ec4899", "#64748b"];
       var MONTHS = ["Januari", "Februari", "Maart", "April", "Mei", "Juni", "Juli", "Augustus", "September", "Oktober", "November", "December"];
       var DOW = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
@@ -311,6 +336,7 @@
       });
 
       var defaultState = {
+        mode: "solo",
         lastDayReset: todayStr,
         tab: "vandaag",
         onlyOpen: false,
@@ -348,7 +374,38 @@
             { id: "o3", label: "Za 21 nov", date: "2026-11-21", votes: ["Sanne"] }
           ], confirmed: false },
           { id: "i3", kind: "training", group: "Zaterdag 1", deadline: addDaysStr(todayStr, 2), title: "Dinsdagtraining", date: todayStr, gatherTime: "18:45", startTime: "19:30", location: "Veld 2", minAttendees: 3, attendance: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "yes" }, confirmed: false }
-        ]
+        ],
+        family: {
+          profiles: [
+            { id: "p1", name: "Ouder 1", role: "Ouder" },
+            { id: "p2", name: "Ouder 2", role: "Ouder" },
+            { id: "p3", name: "Kind 1", role: "Kind" },
+            { id: "p4", name: "Kind 2", role: "Kind" }
+          ],
+          activeProfileId: "p1",
+          choreFilter: "Alles",
+          chores: [
+            { id: "c1", title: "Vaatwasser uitruimen", assignee: "Kind 1", cadence: "Dagelijks", kind: "Klusje", done: false, streak: 3 },
+            { id: "c2", title: "Kamer opruimen", assignee: "Kind 2", cadence: "Wekelijks", kind: "Klusje", done: false, streak: 2 },
+            { id: "c3", title: "Boodschappenlijst checken", assignee: "Ouder 1", cadence: "Dagelijks", kind: "Ouder", done: true, streak: 5 },
+            { id: "c4", title: "Kliko aan de weg zetten", assignee: "Ouder 2", cadence: "Wekelijks", kind: "Klusje", done: false, streak: 1 }
+          ],
+          homework: [
+            { id: "hw1", subject: "Wiskunde", task: "Hoofdstuk 4 som 1 t/m 12", child: "Kind 1", due: addDaysStr(todayStr, 2), status: "Bezig" },
+            { id: "hw2", subject: "Lezen", task: "20 minuten hardop lezen", child: "Kind 2", due: addDaysStr(todayStr, 1), status: "Open" }
+          ],
+          rides: [
+            { id: "r1", date: todayStr, time: "17:45", title: "Voetbaltraining", type: "Halen & brengen", driver: "Ouder 1", child: "Kind 1", gear: "Voetbalschoenen + bidon", confirmed: false },
+            { id: "r2", date: addDaysStr(todayStr, 1), time: "15:15", title: "Muziekles", type: "Brengen", driver: "Nog niemand", child: "Kind 2", gear: "Gitaar + mapje", confirmed: false }
+          ],
+          polls: [
+            { id: "fp1", title: "Avondeten woensdag", options: [
+              { label: "Pasta pesto", votes: ["Ouder 1", "Kind 1"] },
+              { label: "Zelfgemaakte pizza", votes: ["Kind 2"] },
+              { label: "Kip + groenten", votes: ["Ouder 2"] }
+            ]}
+          ]
+        }
       };
 
       function cloneDefault() { return JSON.parse(JSON.stringify(defaultState)); }
@@ -360,7 +417,10 @@
           var p = JSON.parse(raw);
           var base = cloneDefault();
           var members = Array.isArray(p.members) && p.members.length ? p.members : base.members;
+          var fam = p.family || {};
+          var profiles = Array.isArray(fam.profiles) && fam.profiles.length ? fam.profiles : base.family.profiles;
           var st = {
+            mode: p.mode === "family" ? "family" : "solo",
             lastDayReset: p.lastDayReset || todayStr,
             tab: p.tab || base.tab,
             onlyOpen: !!p.onlyOpen,
@@ -387,10 +447,22 @@
             pendingCalendarSync: Array.isArray(p.pendingCalendarSync) ? p.pendingCalendarSync : [],
             habits: Array.isArray(p.habits) ? p.habits : base.habits,
             agenda: Array.isArray(p.agenda) ? p.agenda : base.agenda,
-            items: Array.isArray(p.items) ? p.items : base.items
+            items: Array.isArray(p.items) ? p.items : base.items,
+            family: {
+              profiles: profiles,
+              activeProfileId: profiles.some(function(x) { return x.id === fam.activeProfileId; }) ? fam.activeProfileId : profiles[0].id,
+              choreFilter: fam.choreFilter || "Alles",
+              chores: Array.isArray(fam.chores) ? fam.chores : base.family.chores,
+              homework: Array.isArray(fam.homework) ? fam.homework : base.family.homework,
+              rides: Array.isArray(fam.rides) ? fam.rides : base.family.rides,
+              polls: Array.isArray(fam.polls) ? fam.polls : base.family.polls
+            }
           };
+          if (st.mode === "solo" && ["klusjes", "huiswerk", "ritten", "gezins-samen"].indexOf(st.tab) >= 0) st.tab = "vandaag";
+          if (st.mode === "family" && ["vandaag", "agenda", "samen"].indexOf(st.tab) >= 0) st.tab = "klusjes";
           if (st.lastDayReset !== todayStr) {
             st.habits.forEach(function(h) { h.doneAt = ""; });
+            st.family.chores.forEach(function(c) { if (c.cadence === "Dagelijks") c.done = false; });
             st.lastDayReset = todayStr;
             st.selectedDate = todayStr;
           }
@@ -409,7 +481,7 @@
       }
 
       function armUndo(label) {
-        undoSnapshot = JSON.stringify({ habits: state.habits, agenda: state.agenda, items: state.items });
+        undoSnapshot = JSON.stringify({ habits: state.habits, agenda: state.agenda, items: state.items, family: state.family });
         showToast(label, true);
       }
 
@@ -430,6 +502,7 @@
         try {
           var snap = JSON.parse(undoSnapshot);
           state.habits = snap.habits; state.agenda = snap.agenda; state.items = snap.items;
+          if (snap.family) state.family = snap.family;
           undoSnapshot = null;
           document.getElementById("toast").classList.remove("show");
           saveState();
@@ -446,6 +519,11 @@
         return String(str || "")
           .split("\\").join("\\\\").split(";").join("\\;").split(",").join("\\,")
           .split("\r\n").join("\\n").split("\n").join("\\n");
+      }
+
+      function activeFamilyProfile() {
+        var p = state.family.profiles.find(function(x) { return x.id === state.family.activeProfileId; });
+        return p || state.family.profiles[0] || { id: "p1", name: "Ouder 1", role: "Ouder" };
       }
 
       function getAgendaForDate(ds) {
@@ -608,15 +686,33 @@
       }
 
       function updateKpis() {
-        var doneCount = state.habits.filter(function(h) { return h.doneAt; }).length;
-        var dayAgendaCount = getAgendaForDate(state.selectedDate).length;
-        var openSamenCount = state.items.filter(function(i) { return !i.confirmed; }).length;
         var k1 = document.getElementById("kpiDone");
         var k2 = document.getElementById("kpiAgenda");
         var k3 = document.getElementById("kpiSamen");
-        if (k1) k1.textContent = doneCount + "/" + state.habits.length;
-        if (k2) k2.textContent = String(dayAgendaCount);
-        if (k3) k3.textContent = String(openSamenCount);
+        var l1 = document.getElementById("kpi1Label");
+        var l2 = document.getElementById("kpi2Label");
+        var l3 = document.getElementById("kpi3Label");
+        if (state.mode === "family") {
+          var choresDone = state.family.chores.filter(function(c) { return c.done; }).length;
+          var hwOpen = state.family.homework.filter(function(h) { return h.status !== "Klaar"; }).length;
+          var ridesUnassigned = state.family.rides.filter(function(r) { return !r.driver || r.driver === "Nog niemand"; }).length;
+          if (l1) l1.textContent = "Klusjes";
+          if (l2) l2.textContent = "Huiswerk open";
+          if (l3) l3.textContent = "Ritten open";
+          if (k1) k1.textContent = choresDone + "/" + state.family.chores.length;
+          if (k2) k2.textContent = String(hwOpen);
+          if (k3) k3.textContent = String(ridesUnassigned);
+        } else {
+          var doneCount = state.habits.filter(function(h) { return h.doneAt; }).length;
+          var dayAgendaCount = getAgendaForDate(state.selectedDate).length;
+          var openSamenCount = state.items.filter(function(i) { return !i.confirmed; }).length;
+          if (l1) l1.textContent = "Vandaag";
+          if (l2) l2.textContent = "Dag-afspraken";
+          if (l3) l3.textContent = "Samen open";
+          if (k1) k1.textContent = doneCount + "/" + state.habits.length;
+          if (k2) k2.textContent = String(dayAgendaCount);
+          if (k3) k3.textContent = String(openSamenCount);
+        }
       }
 
       function applyTheme() {
@@ -625,6 +721,24 @@
         document.body.classList.toggle("density-compact", state.density === "compact");
         document.body.classList.remove("card-rounded", "card-sharp", "card-minimal");
         document.body.classList.add(state.cardStyle);
+
+        var ms = document.getElementById("modeSolo");
+        var mf = document.getElementById("modeFamily");
+        var fqb = document.getElementById("familyQuickBar");
+        if (ms) ms.classList.toggle("active", state.mode === "solo");
+        if (mf) mf.classList.toggle("active", state.mode === "family");
+        if (fqb) fqb.style.display = state.mode === "family" ? "flex" : "none";
+
+        var fsel = document.getElementById("famProfileSel");
+        if (fsel) {
+          fsel.innerHTML = state.family.profiles.map(function(p) {
+            return '<option value="' + escapeHtml(p.id) + '" ' + (p.id === state.family.activeProfileId ? "selected" : "") + '>' + escapeHtml(p.name) + ' (' + escapeHtml(p.role) + ')</option>';
+          }).join("");
+          fsel.onchange = function(e) { state.family.activeProfileId = e.target.value; saveState(); };
+        }
+        var roleBadge = document.getElementById("famRoleBadge");
+        if (roleBadge) roleBadge.textContent = activeFamilyProfile().role;
+
         var setVal = function(id, v) { var el = document.getElementById(id); if (el) el.value = v; };
         setVal("cardStyle", state.cardStyle);
         setVal("densitySel", state.density);
@@ -633,7 +747,7 @@
         var sub = document.getElementById("subStatus");
         if (sub) {
           var qCount = state.pendingCalendarSync.length;
-          sub.textContent = (state.pro ? "Pro actief" : "Gratis basis") + (qCount ? (" • " + qCount + " in wachtrij") : " • Studio Complete");
+          sub.textContent = (state.mode === "family" ? "Gezinsmodus" : "Persoonlijk") + " • " + (state.pro ? "Pro" : "Basis") + (qCount ? (" • " + qCount + " in wachtrij") : "");
         }
         var qs = document.getElementById("syncQueueSummary");
         if (qs) {
@@ -649,7 +763,7 @@
       function renderOrderControls() {
         var list = document.getElementById("orderList");
         if (!list) return;
-        var labels = { calendar: "Maandoverzicht", main: "Tabs (Vandaag / Agenda / Samen)" };
+        var labels = { calendar: "Maandoverzicht", main: "Tabs & inhoud" };
         list.innerHTML = state.sectionOrder.map(function(key, idx) {
           return '<div class="order-row"><span>' + escapeHtml(labels[key] || key) + '</span><div class="row">' +
             '<button type="button" class="small" data-move="' + idx + ':-1" ' + (idx === 0 ? "disabled" : "") + '>▲</button>' +
@@ -669,7 +783,8 @@
       }
 
       function dateHasEvents(ds) {
-        return getAgendaForDate(ds).length > 0 || state.items.some(function(i) { return i.date === ds; });
+        if (getAgendaForDate(ds).length > 0 || state.items.some(function(i) { return i.date === ds; })) return true;
+        return state.family.rides.some(function(r) { return r.date === ds; }) || state.family.homework.some(function(h) { return h.due === ds; });
       }
 
       function dateHasConflict(ds) {
@@ -727,7 +842,7 @@
         card.querySelector("#calToday").onclick = function() { var n = new Date(); state.calYear = n.getFullYear(); state.calMonth = n.getMonth(); state.selectedDate = todayStr; saveState(); };
         card.querySelector("#calToggle").onclick = function() { state.calCollapsed = !state.calCollapsed; saveState(); };
         card.querySelectorAll("[data-caldate]").forEach(function(btn) { btn.onclick = function() { state.selectedDate = btn.dataset.caldate; saveState(); }; });
-        card.querySelectorAll("[data-jump]").forEach(function(btn) { btn.onclick = function() { state.selectedDate = btn.dataset.jump; state.tab = "agenda"; saveState(); }; });
+        card.querySelectorAll("[data-jump]").forEach(function(btn) { btn.onclick = function() { state.selectedDate = btn.dataset.jump; state.tab = state.mode === "family" ? "ritten" : "agenda"; saveState(); }; });
         return card;
       }
 
@@ -759,17 +874,34 @@
 
       function buildMainBlock() {
         var wrap = document.createElement("div");
-        wrap.innerHTML =
-          '<nav class="tabs" style="margin-bottom:var(--gap);">' +
-          '<button class="tab ' + (state.tab === "vandaag" ? "active" : "") + '" type="button" data-tab="vandaag">Vandaag</button>' +
-          '<button class="tab ' + (state.tab === "agenda" ? "active" : "") + '" type="button" data-tab="agenda">Agenda</button>' +
-          '<button class="tab ' + (state.tab === "samen" ? "active" : "") + '" type="button" data-tab="samen">Samen</button>' +
-          '</nav><main id="view"></main>';
+        if (state.mode === "family") {
+          wrap.innerHTML =
+            '<nav class="tabs four" style="margin-bottom:var(--gap);">' +
+            '<button class="tab ' + (state.tab === "klusjes" ? "active" : "") + '" type="button" data-tab="klusjes">Klusjes</button>' +
+            '<button class="tab ' + (state.tab === "huiswerk" ? "active" : "") + '" type="button" data-tab="huiswerk">Huiswerk</button>' +
+            '<button class="tab ' + (state.tab === "ritten" ? "active" : "") + '" type="button" data-tab="ritten">Hobby &amp; Ritten</button>' +
+            '<button class="tab ' + (state.tab === "gezins-samen" ? "active" : "") + '" type="button" data-tab="gezins-samen">Gezins-Samen</button>' +
+            '</nav><main id="view"></main>';
+        } else {
+          wrap.innerHTML =
+            '<nav class="tabs" style="margin-bottom:var(--gap);">' +
+            '<button class="tab ' + (state.tab === "vandaag" ? "active" : "") + '" type="button" data-tab="vandaag">Vandaag</button>' +
+            '<button class="tab ' + (state.tab === "agenda" ? "active" : "") + '" type="button" data-tab="agenda">Agenda</button>' +
+            '<button class="tab ' + (state.tab === "samen" ? "active" : "") + '" type="button" data-tab="samen">Samen</button>' +
+            '</nav><main id="view"></main>';
+        }
         wrap.querySelectorAll(".tab").forEach(function(t) { t.onclick = function() { state.tab = t.dataset.tab; saveState(); }; });
         var view = wrap.querySelector("#view");
-        if (state.tab === "vandaag") renderVandaag(view);
-        if (state.tab === "agenda") renderAgenda(view);
-        if (state.tab === "samen") renderSamen(view);
+        if (state.mode === "family") {
+          if (state.tab === "klusjes") renderKlusjes(view);
+          else if (state.tab === "huiswerk") renderHuiswerk(view);
+          else if (state.tab === "ritten") renderRitten(view);
+          else renderGezinsSamen(view);
+        } else {
+          if (state.tab === "vandaag") renderVandaag(view);
+          else if (state.tab === "agenda") renderAgenda(view);
+          else renderSamen(view);
+        }
         return wrap;
       }
 
@@ -781,6 +913,183 @@
           if (sec === "calendar") container.appendChild(buildCalendarCard());
           if (sec === "main") container.appendChild(buildMainBlock());
         });
+      }
+
+      function renderKlusjes(view) {
+        var prof = activeFamilyProfile();
+        var doneCount = state.family.chores.filter(function(c) { return c.done; }).length;
+        var pct = state.family.chores.length ? Math.round((doneCount / state.family.chores.length) * 100) : 0;
+        var filters = ["Alles", "Mijn taken", "Klusje", "Ouder"];
+        var list = state.family.chores.filter(function(c) {
+          if (state.family.choreFilter === "Mijn taken") return c.assignee === prof.name;
+          if (state.family.choreFilter === "Klusje" || state.family.choreFilter === "Ouder") return c.kind === state.family.choreFilter;
+          return true;
+        });
+
+        view.innerHTML =
+          '<div class="card" style="margin-bottom:var(--gap);">' +
+          '<div class="between"><strong class="card-title">Gezins-klusjes: ' + doneCount + '/' + state.family.chores.length + ' (' + pct + '%)</strong><button type="button" class="small" id="resetChores">Reset dagklusjes</button></div>' +
+          '<div class="row" style="margin-top:8px;">' + filters.map(function(f) { return '<button type="button" class="small ' + (state.family.choreFilter === f ? "active" : "") + '" data-cf="' + f + '">' + f + '</button>'; }).join("") + '</div>' +
+          '<div class="bar"><div style="width:' + pct + '%"></div></div>' +
+          (list.map(function(c) {
+            return '<div class="check-item"><div style="flex:1;min-width:180px;"><div class="row"><strong>' + escapeHtml(c.title) + '</strong><span class="pill">' + escapeHtml(c.assignee) + '</span><span class="pill streak">🔥 ' + Number(c.streak || 0) + '</span></div><div class="muted">' + escapeHtml(c.cadence) + ' • ' + escapeHtml(c.kind) + '</div></div>' +
+              '<div class="row"><button type="button" class="' + (c.done ? "active" : "primary") + '" data-chore="' + escapeHtml(c.id) + '">' + (c.done ? "Klaar" : "Afvinken") + '</button><button type="button" class="small danger" data-del-c="' + escapeHtml(c.id) + '">×</button></div></div>';
+          }).join("") || '<div class="muted">Geen taken in dit filter.</div>') +
+          '</div>' +
+          '<div class="card"><strong class="card-title">Nieuw klusje of ouder-taak</strong><div class="grid-form">' +
+          '<input id="chTitle" placeholder="Bijv. Tafel dekken" />' +
+          '<select id="chAssignee">' + state.family.profiles.map(function(p) { return '<option>' + escapeHtml(p.name) + '</option>'; }).join("") + '</select>' +
+          '<select id="chCadence"><option>Dagelijks</option><option>Wekelijks</option></select>' +
+          '<select id="chKind"><option>Klusje</option><option>Ouder</option></select>' +
+          '<button type="button" class="primary full" id="addChore">Toevoegen</button></div></div>';
+
+        view.querySelectorAll("[data-cf]").forEach(function(b) { b.onclick = function() { state.family.choreFilter = b.dataset.cf; saveState(); }; });
+        view.querySelector("#resetChores").onclick = function() { armUndo("Dagklusjes gereset"); state.family.chores.forEach(function(c) { if (c.cadence === "Dagelijks") c.done = false; }); saveState(); };
+        view.querySelectorAll("[data-chore]").forEach(function(b) {
+          b.onclick = function() {
+            var c = state.family.chores.find(function(x) { return x.id === b.dataset.chore; }); if (!c) return;
+            c.done = !c.done;
+            c.streak = c.done ? Number(c.streak || 0) + 1 : Math.max(0, Number(c.streak || 0) - 1);
+            saveState();
+          };
+        });
+        view.querySelectorAll("[data-del-c]").forEach(function(b) { b.onclick = function() { armUndo("Klusje verwijderd"); state.family.chores = state.family.chores.filter(function(x) { return x.id !== b.dataset.delC; }); saveState(); }; });
+        view.querySelector("#addChore").onclick = function() {
+          var t = view.querySelector("#chTitle").value.trim(); if (!t) return;
+          state.family.chores.push({ id: "c_" + Date.now(), title: t, assignee: view.querySelector("#chAssignee").value, cadence: view.querySelector("#chCadence").value, kind: view.querySelector("#chKind").value, done: false, streak: 0 });
+          saveState();
+        };
+      }
+
+      function renderHuiswerk(view) {
+        view.innerHTML =
+          '<div class="card" style="margin-bottom:var(--gap);">' +
+          '<strong class="card-title">School &amp; huiswerk</strong>' +
+          '<div style="margin-top:8px;">' +
+          (state.family.homework.map(function(h) {
+            var cls = h.status === "Klaar" ? "" : "warn";
+            return '<div class="check-item"><div style="flex:1;min-width:190px;"><div class="row"><strong>' + escapeHtml(h.subject) + '</strong><span>' + escapeHtml(h.task) + '</span><span class="pill ' + cls + '">' + escapeHtml(h.status) + '</span></div><div class="muted">' + escapeHtml(h.child) + ' • Inleveren: ' + escapeHtml(h.due) + '</div></div>' +
+              '<div class="row"><button type="button" class="small" data-hw="' + escapeHtml(h.id) + '">Volgende status</button><button type="button" class="small danger" data-del-hw="' + escapeHtml(h.id) + '">×</button></div></div>';
+          }).join("") || '<div class="muted">Geen huiswerk ingevuld.</div>') +
+          '</div></div>' +
+          '<div class="card"><strong class="card-title">Huiswerk toevoegen</strong><div class="grid-form">' +
+          '<input id="hwSub" placeholder="Vak (bijv. Engels)" />' +
+          '<select id="hwChild">' + state.family.profiles.filter(function(p) { return p.role === "Kind"; }).concat(state.family.profiles.filter(function(p) { return p.role !== "Kind"; })).map(function(p) { return '<option>' + escapeHtml(p.name) + '</option>'; }).join("") + '</select>' +
+          '<input id="hwTask" class="full" placeholder="Opdracht / toets" />' +
+          '<input id="hwDue" type="date" value="' + escapeHtml(addDaysStr(state.selectedDate, 2)) + '" />' +
+          '<button type="button" class="primary" id="addHw">Opslaan</button></div></div>';
+
+        var order = ["Open", "Bezig", "Klaar"];
+        view.querySelectorAll("[data-hw]").forEach(function(b) {
+          b.onclick = function() {
+            var h = state.family.homework.find(function(x) { return x.id === b.dataset.hw; }); if (!h) return;
+            h.status = order[(order.indexOf(h.status) + 1) % order.length]; saveState();
+          };
+        });
+        view.querySelectorAll("[data-del-hw]").forEach(function(b) { b.onclick = function() { armUndo("Huiswerk verwijderd"); state.family.homework = state.family.homework.filter(function(x) { return x.id !== b.dataset.delHw; }); saveState(); }; });
+        view.querySelector("#addHw").onclick = function() {
+          var sub = view.querySelector("#hwSub").value.trim(), task = view.querySelector("#hwTask").value.trim();
+          if (!sub && !task) return;
+          state.family.homework.push({ id: "hw_" + Date.now(), subject: sub || "Vak", task: task || "Opdracht", child: view.querySelector("#hwChild").value, due: view.querySelector("#hwDue").value || state.selectedDate, status: "Open" });
+          saveState();
+        };
+      }
+
+      function renderRitten(view) {
+        var prof = activeFamilyProfile();
+        view.innerHTML =
+          '<div class="card" style="margin-bottom:var(--gap);">' +
+          '<strong class="card-title">Hobby\'s, halen &amp; brengen + spullen</strong>' +
+          '<div style="margin-top:8px;">' +
+          (state.family.rides.map(function(r) {
+            var noDriver = !r.driver || r.driver === "Nog niemand";
+            return '<div class="agenda-item"><div style="flex:1;min-width:190px;"><div class="row"><strong>' + escapeHtml(r.date) + ' ' + escapeHtml(r.time) + '</strong><span>' + escapeHtml(r.title) + '</span><span class="pill ' + (noDriver ? "warn" : "") + '">Rijder: ' + escapeHtml(r.driver) + '</span></div>' +
+              '<div class="muted">' + escapeHtml(r.child) + ' • ' + escapeHtml(r.type) + (r.gear ? (' • Spullen: ' + escapeHtml(r.gear)) : '') + '</div></div>' +
+              '<div class="row"><button type="button" class="small primary" data-claim="' + escapeHtml(r.id) + '">Ik rijd (' + escapeHtml(prof.name) + ')</button>' +
+              '<button type="button" class="small" data-ride-ics="' + escapeHtml(r.id) + '">.ics</button>' +
+              '<button type="button" class="small danger" data-del-ride="' + escapeHtml(r.id) + '">×</button></div></div>';
+          }).join("") || '<div class="muted">Geen ritten gepland.</div>') +
+          '</div></div>' +
+          '<div class="card"><strong class="card-title">Nieuwe hobby / rit</strong><div class="grid-form">' +
+          '<input id="rdTitle" placeholder="Bijv. Zwemles" />' +
+          '<select id="rdType"><option>Halen &amp; brengen</option><option>Brengen</option><option>Ophalen</option></select>' +
+          '<input id="rdDate" type="date" value="' + escapeHtml(state.selectedDate) + '" />' +
+          '<input id="rdTime" type="time" value="17:00" />' +
+          '<select id="rdChild">' + state.family.profiles.map(function(p) { return '<option>' + escapeHtml(p.name) + '</option>'; }).join("") + '</select>' +
+          '<input id="rdGear" placeholder="Spullen mee (bijv. zwembroek)" />' +
+          '<button type="button" class="primary full" id="addRide">Toevoegen</button></div></div>';
+
+        view.querySelectorAll("[data-claim]").forEach(function(b) {
+          b.onclick = function() {
+            var r = state.family.rides.find(function(x) { return x.id === b.dataset.claim; }); if (!r) return;
+            r.driver = prof.name; saveState(); showToast("Jij staat ingepland als rijder");
+          };
+        });
+        view.querySelectorAll("[data-ride-ics]").forEach(function(b) {
+          b.onclick = function() {
+            var r = state.family.rides.find(function(x) { return x.id === b.dataset.rideIcs; }); if (!r) return;
+            shareOrDownloadIcs({ id: r.id, uid: r.id + "@gedaan-gezin", sequence: 0, date: r.date, time: r.time, durationMin: 60, title: r.title + " (" + r.child + ")", location: r.gear || "" });
+          };
+        });
+        view.querySelectorAll("[data-del-ride]").forEach(function(b) { b.onclick = function() { armUndo("Rit verwijderd"); state.family.rides = state.family.rides.filter(function(x) { return x.id !== b.dataset.delRide; }); saveState(); }; });
+        view.querySelector("#addRide").onclick = function() {
+          var t = view.querySelector("#rdTitle").value.trim(); if (!t) return;
+          state.family.rides.push({ id: "r_" + Date.now(), title: t, type: view.querySelector("#rdType").value, date: view.querySelector("#rdDate").value || state.selectedDate, time: view.querySelector("#rdTime").value || "17:00", driver: "Nog niemand", child: view.querySelector("#rdChild").value, gear: view.querySelector("#rdGear").value.trim(), confirmed: false });
+          saveState();
+        };
+      }
+
+      function renderGezinsSamen(view) {
+        var prof = activeFamilyProfile();
+        view.innerHTML =
+          '<div class="card" style="margin-bottom:var(--gap);">' +
+          '<strong class="card-title">Gezinsleden &amp; rollen</strong>' +
+          '<div class="grid-form">' +
+          '<input id="fpName" placeholder="Naam (bijv. Oma)" />' +
+          '<select id="fpRole"><option>Ouder</option><option>Kind</option></select>' +
+          '<button type="button" class="primary full" id="addFp">Lid toevoegen</button></div>' +
+          '<div style="margin-top:8px;">' + state.family.profiles.map(function(p) {
+            return '<div class="member-row"><span><strong>' + escapeHtml(p.name) + '</strong> <span class="pill role">' + escapeHtml(p.role) + '</span></span>' +
+              (state.family.profiles.length > 1 ? '<button type="button" class="small danger" data-del-fp="' + escapeHtml(p.id) + '">×</button>' : '') + '</div>';
+          }).join("") + '</div></div>' +
+          state.family.polls.map(function(poll, pi) {
+            return '<div class="card" style="margin-bottom:var(--gap);"><strong class="card-title">' + escapeHtml(poll.title) + '</strong>' +
+              poll.options.map(function(o, oi) {
+                var voted = o.votes.indexOf(prof.name) >= 0;
+                return '<div class="check-item"><span>' + escapeHtml(o.label) + ' <span class="muted">(' + escapeHtml(o.votes.join(", ") || "nog niemand") + ')</span></span>' +
+                  '<button type="button" class="small ' + (voted ? "active" : "") + '" data-fpvote="' + pi + ':' + oi + '">Stem (' + o.votes.length + ')</button></div>';
+              }).join("") + '</div>';
+          }).join("") +
+          '<div class="card"><strong class="card-title">Weekoverzicht delen</strong><p class="muted" style="margin:4px 0 8px;">Kopieer een korte gezinsamenvatting voor WhatsApp.</p><button type="button" class="primary" id="copyFamSummary">Kopieer gezins-samenvatting</button></div>';
+
+        view.querySelector("#addFp").onclick = function() {
+          var name = view.querySelector("#fpName").value.trim(); if (!name) return;
+          var np = { id: "p_" + Date.now(), name: name, role: view.querySelector("#fpRole").value };
+          state.family.profiles.push(np); state.family.activeProfileId = np.id; saveState(); showToast("Gezinslid toegevoegd");
+        };
+        view.querySelectorAll("[data-del-fp]").forEach(function(b) {
+          b.onclick = function() {
+            if (state.family.profiles.length <= 1) return;
+            state.family.profiles = state.family.profiles.filter(function(p) { return p.id !== b.dataset.delFp; });
+            state.family.activeProfileId = state.family.profiles[0].id; saveState();
+          };
+        });
+        view.querySelectorAll("[data-fpvote]").forEach(function(b) {
+          b.onclick = function() {
+            var p = b.dataset.fpvote.split(":"), poll = state.family.polls[Number(p[0])], opt = poll && poll.options[Number(p[1])];
+            if (!opt) return;
+            opt.votes = opt.votes.indexOf(prof.name) >= 0 ? opt.votes.filter(function(x) { return x !== prof.name; }) : opt.votes.concat([prof.name]);
+            saveState();
+          };
+        });
+        view.querySelector("#copyFamSummary").onclick = function() {
+          var lines = ["Gezinsoverzicht (" + todayStr + ")"];
+          state.family.rides.forEach(function(r) { lines.push("• Rit: " + r.date + " " + r.time + " " + r.title + " (" + r.child + ") -> " + r.driver); });
+          state.family.homework.filter(function(h) { return h.status !== "Klaar"; }).forEach(function(h) { lines.push("• Huiswerk: " + h.child + " - " + h.subject + " (" + h.status + ")"); });
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(lines.join("\n")).then(function() { showToast("Samenvatting gekopieerd"); });
+          }
+        };
       }
 
       function renderVandaag(view) {
@@ -999,6 +1308,17 @@
         view.querySelectorAll("[data-conf-tr]").forEach(function(b) { b.onclick = function() { var it = state.items.find(function(x) { return x.id === b.dataset.confTr; }); if (!it) return; var ev = syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group, it.location); saveState(); shareOrDownloadIcs(ev); }; });
         view.querySelectorAll("[data-wa]").forEach(function(b) { b.onclick = function() { var it = state.items.find(function(x) { return x.id === b.dataset.wa; }); if (!it) return; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(whatsappText(it)).then(function() { showToast("WhatsApp-tekst gekopieerd"); }).catch(function() { showToast("Kopieer niet ondersteund"); }); } }; });
       }
+
+      document.getElementById("modeSolo").onclick = function() {
+        state.mode = "solo";
+        if (["klusjes", "huiswerk", "ritten", "gezins-samen"].indexOf(state.tab) >= 0) state.tab = "vandaag";
+        saveState();
+      };
+      document.getElementById("modeFamily").onclick = function() {
+        state.mode = "family";
+        if (["vandaag", "agenda", "samen"].indexOf(state.tab) >= 0) state.tab = "klusjes";
+        saveState();
+      };
 
       var sw = document.getElementById("swatches");
       ACCENTS.forEach(function(hex) {
