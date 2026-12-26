@@ -219,6 +219,17 @@
       margin-top: 10px; padding: 12px; border-radius: var(--radius-sm);
       background: var(--surface-2); border: 1px dashed var(--accent);
     }
+
+    .toolbar-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    .toolbar-row input[type="search"] { flex: 1; min-width: 150px; padding: 6px 10px; font-size: 0.85rem; }
+    .update-banner {
+      background: var(--accent-soft); border: 1px solid var(--accent); color: var(--text);
+      border-radius: var(--radius); padding: 10px 14px; display: none;
+      justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+    }
+    .update-banner.show { display: flex; }
+    .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
+    .stat-box { background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 0.82rem; }
 </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -237,6 +248,10 @@
 </head>
 <body>
   <div class="app">
+    <div class="update-banner" id="updateBanner">
+      <span><strong>Nieuwe versie beschikbaar</strong> voor Gedaan?</span>
+      <button type="button" class="small primary" id="btnApplyUpdate">Vernieuw app</button>
+    </div>
     <header>
       <div class="brand">
         <div class="brand-mark">G</div>
@@ -306,6 +321,7 @@
         <button class="primary" id="btnFlushQueue" type="button">Verwerk wachtrij</button>
         <button id="btnClearQueue" type="button">Wis wachtrij</button>
         <button id="btnExportJson" type="button">Exporteer JSON</button>
+        <button id="btnExportShareJson" type="button">Deelbare JSON (zonder sleutels)</button>
         <label class="row" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 13px;cursor:pointer;justify-content:center;background:var(--surface-2);">
           Importeer JSON (preview)
           <input type="file" id="jsonInput" accept="application/json,.json" style="display:none;" />
@@ -380,6 +396,9 @@
         tab: "vandaag",
         onlyOpen: false,
         habitFilter: "Alles",
+        habitSearch: "",
+        habitSort: "default",
+        bufferMin: 15,
         accent: "#10b981",
         light: false,
         cardStyle: "card-rounded",
@@ -649,8 +668,9 @@
       }
 
       function hasTimeOverlap(list, ev) {
-        var s1 = timeToMin(ev.time);
-        var e1 = s1 + (Number(ev.durationMin) || 60);
+        var buf = Number(state.bufferMin) || 0;
+        var s1 = timeToMin(ev.time) - buf;
+        var e1 = timeToMin(ev.time) + (Number(ev.durationMin) || 60) + buf;
         for (var i = 0; i < list.length; i++) {
           var other = list[i];
           if (other.id === ev.id) continue;
@@ -659,6 +679,29 @@
           if (s1 < e2 && s2 < e1) return true;
         }
         return false;
+      }
+
+      function resolveAllConflictsForDate(ds) {
+        var buf = Number(state.bufferMin) || 0;
+        var dayEvs = state.agenda.filter(function(e) { return e.date === ds; }).sort(function(a, b) { return timeToMin(a.time) - timeToMin(b.time); });
+        var cursor = 0;
+        var moved = 0;
+        for (var i = 0; i < dayEvs.length; i++) {
+          var ev = dayEvs[i];
+          var s = timeToMin(ev.time);
+          var dur = Number(ev.durationMin) || 60;
+          if (s < cursor) {
+            var hh = String(Math.floor(cursor / 60) % 24).padStart(2, "0");
+            var mm = String(cursor % 60).padStart(2, "0");
+            ev.time = hh + ":" + mm;
+            ev.sequence = Number(ev.sequence || 0) + 1;
+            queueCalendarSync("update", ev);
+            moved++;
+            s = cursor;
+          }
+          cursor = s + dur + buf;
+        }
+        return moved;
       }
 
       function buildIcsEvent(ev) {
@@ -1213,6 +1256,7 @@
             : '<select id="liveMinutes"><option value="15">15 min delen</option><option value="30" selected>30 min delen</option><option value="60">60 min delen</option><option value="120">2 uur delen</option></select>' +
               '<button type="button" class="primary small" id="startLiveBtn">Start livelocatie</button>') +
           '<button type="button" class="small" id="simLiveBtn">Test-locatie (Renkum)</button>' +
+          (activeLive.length ? '<button type="button" class="small danger" id="clearAllLiveBtn">Wis alle live locaties</button>' : '') +
           '</div>' +
           '<div id="liveMap" class="live-map-box"></div>' +
           '<div id="liveMapFallback" class="live-map-fallback" style="display:none;">Kaarttegels niet geladen (offline). Actieve posities: ' +
@@ -1327,6 +1371,15 @@
           };
         }
         var simBtn = ciCard.querySelector("#simLiveBtn");
+        var clrAllBtn = ciCard.querySelector("#clearAllLiveBtn");
+        if (clrAllBtn) {
+          clrAllBtn.onclick = function() {
+            stopLiveWatch();
+            state.family.liveShares = [];
+            saveState();
+            showToast("Alle livelocaties gewist");
+          };
+        }
         if (simBtn) {
           simBtn.onclick = function() {
             var lat = 51.9965 + (Math.random() - 0.5) * 0.01;
@@ -1379,11 +1432,19 @@
         var doneCount = state.habits.filter(function(h) { return h.doneAt; }).length;
         var pct = state.habits.length ? Math.round((doneCount / state.habits.length) * 100) : 0;
         var cats = ["Alles", "Thuis", "Gezond", "Werk"];
+        var q = String(state.habitSearch || "").trim().toLowerCase();
         var list = state.habits.filter(function(h) {
           if (state.onlyOpen && h.doneAt) return false;
           if (state.habitFilter !== "Alles" && (h.category || "Thuis") !== state.habitFilter) return false;
+          if (q && String(h.title || "").toLowerCase().indexOf(q) < 0) return false;
           return true;
         });
+        if (state.habitSort === "prio") {
+          var rank = { "Hoog": 0, "Normaal": 1, "Laag": 2 };
+          list = list.slice().sort(function(a, b) { return (rank[a.priority] ?? 1) - (rank[b.priority] ?? 1); });
+        } else if (state.habitSort === "open") {
+          list = list.slice().sort(function(a, b) { return (a.doneAt ? 1 : 0) - (b.doneAt ? 1 : 0); });
+        }
 
         view.innerHTML =
           '<div class="card" style="margin-bottom:var(--gap);">' +
@@ -1391,6 +1452,12 @@
           '<button id="toggleOpen" type="button" class="small">' + (state.onlyOpen ? "Toon alles" : "Alleen open") + '</button>' +
           '<button id="resetDay" type="button" class="small">Nieuwe dag</button></div></div>' +
           '<div class="row" style="margin-top:8px;">' + cats.map(function(c) { return '<button type="button" class="small ' + (state.habitFilter === c ? "active" : "") + '" data-cat="' + c + '">' + c + '</button>'; }).join("") + '</div>' +
+          '<div class="toolbar-row">' +
+            '<input type="search" id="habitSearch" placeholder="Zoek check..." value="' + escapeHtml(state.habitSearch || "") + '" />' +
+            '<select id="habitSort"><option value="default" ' + (state.habitSort === "default" ? "selected" : "") + '>Standaard</option><option value="prio" ' + (state.habitSort === "prio" ? "selected" : "") + '>Prioriteit</option><option value="open" ' + (state.habitSort === "open" ? "selected" : "") + '>Open eerst</option></select>' +
+            '<button type="button" class="small" data-pack="ochtend">Pack: Ochtend</button>' +
+            '<button type="button" class="small" data-pack="avond">Pack: Avond</button>' +
+          '</div>' +
           '<div class="bar"><div style="width:' + pct + '%"></div></div>' +
           (list.map(function(h) {
             var isEd = state.editingHabitId === h.id;
@@ -1410,6 +1477,25 @@
           '<button class="primary full" id="addHabit" type="button">Toevoegen</button></div></div>';
 
         view.querySelectorAll("[data-cat]").forEach(function(b) { b.onclick = function() { state.habitFilter = b.dataset.cat; saveState(); }; });
+        var hs = view.querySelector("#habitSearch");
+        if (hs) hs.oninput = function(e) { state.habitSearch = e.target.value; try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {} render(); };
+        var hso = view.querySelector("#habitSort");
+        if (hso) hso.onchange = function(e) { state.habitSort = e.target.value; saveState(); };
+        view.querySelectorAll("[data-pack]").forEach(function(b) {
+          b.onclick = function() {
+            var pack = b.dataset.pack;
+            var titles = pack === "ochtend" ? ["Vitamines gepakt", "Water gedronken"] : ["Deur op slot", "Lader / spullen klaar"];
+            var added = 0;
+            titles.forEach(function(t, idx) {
+              if (!state.habits.some(function(h) { return h.title === t; })) {
+                state.habits.push({ id: "h_" + Date.now() + "_" + idx, title: t, cadence: "Dagelijks", category: pack === "ochtend" ? "Gezond" : "Thuis", priority: "Hoog", doneAt: "", streak: 0 });
+                added++;
+              }
+            });
+            saveState();
+            showToast(added ? (added + " checks uit " + pack + "-pack toegevoegd") : "Pack stond al in Vandaag");
+          };
+        });
         view.querySelector("#toggleOpen").onclick = function() { state.onlyOpen = !state.onlyOpen; saveState(); };
         view.querySelector("#resetDay").onclick = function() { armUndo("Dag gereset"); state.habits.forEach(function(h) { h.doneAt = ""; }); saveState(); };
         view.querySelectorAll("[data-habit]").forEach(function(btn) {
@@ -1450,11 +1536,13 @@
             if (!conf) return "";
             var slot = findFreeSlots(state.selectedDate, Number(conf.durationMin) || 60)[0];
             if (!slot) return "";
-            return '<div class="pro-banner"><span><strong>Conflict:</strong> ' + escapeHtml(conf.time + " " + conf.title) + ' overlapt.</span>' +
-              '<button type="button" class="small primary" id="resolveConflictSlot" data-res-id="' + escapeHtml(conf.id) + '" data-res-time="' + slot + '">Verplaats naar ' + slot + '</button></div>';
+            return '<div class="pro-banner"><span><strong>Conflict:</strong> ' + escapeHtml(conf.time + " " + conf.title) + ' overlapt (buffer ' + (Number(state.bufferMin) || 0) + 'm).</span>' +
+              '<div class="row"><button type="button" class="small primary" id="resolveConflictSlot" data-res-id="' + escapeHtml(conf.id) + '" data-res-time="' + slot + '">Verplaats naar ' + slot + '</button>' +
+              '<button type="button" class="small" id="resolveAllConflicts">Schuif alles netjes</button></div></div>';
           })() +
           '<div class="between"><strong class="card-title">Dagplanner (' + escapeHtml(state.selectedDate) + ')</strong><div class="row">' +
           '<input type="date" id="agendaDate" value="' + escapeHtml(state.selectedDate) + '" />' +
+          '<select id="bufferSel" title="Buffer tussen afspraken"><option value="0" ' + (Number(state.bufferMin) === 0 ? "selected" : "") + '>0m buffer</option><option value="15" ' + (Number(state.bufferMin || 15) === 15 ? "selected" : "") + '>15m buffer</option><option value="30" ' + (Number(state.bufferMin) === 30 ? "selected" : "") + '>30m buffer</option></select>' +
           '<label class="row small" style="border:1px solid var(--border);border-radius:10px;padding:6px 10px;cursor:pointer;background:var(--surface-2);">Import .ics<input type="file" id="icsInput" accept=".ics,text/calendar" style="display:none;" /></label></div></div>' +
           '<div style="margin-top:10px;">' +
           (items.map(function(e) {
@@ -1462,7 +1550,7 @@
             var overlap = hasTimeOverlap(items, e);
             return '<div class="agenda-item"><div style="flex:1;min-width:190px;"><div class="row"><strong>' + escapeHtml(e.time) + '</strong><span>' + escapeHtml(e.title) + '</span><span class="pill">' + escapeHtml(e.tag) + '</span>' + (overlap ? '<span class="pill warn">Tijd-conflict</span>' : '') + '</div>' +
               '<div class="muted">' + (e.location ? escapeHtml(e.location) + " • " : "") + (Number(e.durationMin) || 60) + ' min • ' + (e.repeat === "weekly" ? "Wekelijks • " : e.repeat === "monthly" ? "Maandelijks • " : "") + 'seq ' + Number(e.sequence || 0) + '</div></div>' +
-              '<div class="row"><button type="button" class="small" data-edit-ag="' + escapeHtml(e.id) + '">Bewerk</button><button type="button" class="small" data-ics-ag="' + escapeHtml(e.id) + '">.ics</button><button type="button" class="small danger" data-del-ag="' + escapeHtml(e.id) + '">×</button></div>' +
+              '<div class="row"><button type="button" class="small" data-nextday-ag="' + escapeHtml(e.id) + '">+1d</button><button type="button" class="small" data-edit-ag="' + escapeHtml(e.id) + '">Bewerk</button><button type="button" class="small" data-ics-ag="' + escapeHtml(e.id) + '">.ics</button><button type="button" class="small danger" data-del-ag="' + escapeHtml(e.id) + '">×</button></div>' +
               (isEditing ? '<div class="edit-box full"><div class="grid-form"><input id="edTitle" value="' + escapeHtml(e.title) + '" /><input type="date" id="edDate" value="' + escapeHtml(e.date) + '" /><input type="time" id="edTime" value="' + escapeHtml(e.time) + '" /><input type="number" id="edDur" min="15" step="15" value="' + (Number(e.durationMin) || 60) + '" /><select id="edRepeat"><option value="none" ' + (e.repeat !== "weekly" && e.repeat !== "monthly" ? "selected" : "") + '>Eenmalig</option><option value="weekly" ' + (e.repeat === "weekly" ? "selected" : "") + '>Wekelijks</option><option value="monthly" ' + (e.repeat === "monthly" ? "selected" : "") + '>Maandelijks</option></select><input id="edLoc" value="' + escapeHtml(e.location || "") + '" placeholder="Locatie" /><button type="button" class="primary" id="saveEditAg">Opslaan + .ics</button><button type="button" id="cancelEditAg">Annuleren</button></div></div>' : '') +
               '</div>';
           }).join("") || '<div class="muted" style="padding:10px 0;">Geen afspraken op deze dag.</div>') +
@@ -1476,6 +1564,27 @@
           '<button class="primary full" id="addAg" type="button">Opslaan + .ics</button></div></div>';
 
         view.querySelector("#agendaDate").onchange = function(e) { state.selectedDate = e.target.value; saveState(); };
+        var bufSel = view.querySelector("#bufferSel");
+        if (bufSel) bufSel.onchange = function(e) { state.bufferMin = Number(e.target.value) || 0; saveState(); };
+        var resAllBtn = view.querySelector("#resolveAllConflicts");
+        if (resAllBtn) resAllBtn.onclick = function() {
+          armUndo("Vóór verschuiven");
+          var n = resolveAllConflictsForDate(state.selectedDate);
+          saveState();
+          showToast(n + " afspraak/afspraken verschoven");
+        };
+        view.querySelectorAll("[data-nextday-ag]").forEach(function(b) {
+          b.onclick = function() {
+            var ev = state.agenda.find(function(x) { return x.id === b.dataset.nextdayAg; }); if (!ev) return;
+            armUndo("Afspraak verplaatst");
+            ev.date = addDaysStr(ev.date, 1);
+            ev.repeat = "none";
+            ev.sequence = Number(ev.sequence || 0) + 1;
+            queueCalendarSync("update", ev);
+            saveState();
+            showToast("Verplaatst naar " + ev.date);
+          };
+        });
         view.querySelector("#icsInput").onchange = function(e) {
           var file = e.target.files && e.target.files[0]; if (!file) return;
           file.text().then(function(txt) { var res = importIcsEvents(txt); showToast(".ics: " + res.added + " nieuw van " + res.total); saveState(); });
@@ -1667,6 +1776,13 @@
       document.getElementById("btnExportJson").onclick = function() {
         downloadBlob(JSON.stringify(state, null, 2), "application/json", "gedaan-backup-" + todayStr + ".json");
         showToast("JSON-back-up gedownload");
+      };
+      document.getElementById("btnExportShareJson").onclick = function() {
+        var copy = JSON.parse(JSON.stringify(state));
+        copy.syncConfig.webhookUrl = "";
+        if (copy.proFeatures) copy.proFeatures.licenseKey = "";
+        downloadBlob(JSON.stringify(copy, null, 2), "application/json", "gedaan-share-" + todayStr + ".json");
+        showToast("Deelbare JSON gedownload");
       };
       document.getElementById("jsonInput").onchange = function(e) {
         var f = e.target.files && e.target.files[0]; if (!f) return;
@@ -1981,8 +2097,21 @@
 
       if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
         window.addEventListener("load", function() {
-          navigator.serviceWorker.register("./sw.js").catch(function() {});
+          navigator.serviceWorker.register("./sw.js").then(function(reg) {
+            reg.addEventListener("updatefound", function() {
+              var nw = reg.installing;
+              if (!nw) return;
+              nw.addEventListener("statechange", function() {
+                if (nw.state === "installed" && navigator.serviceWorker.controller) {
+                  var ub = document.getElementById("updateBanner");
+                  if (ub) ub.classList.add("show");
+                }
+              });
+            });
+          }).catch(function() {});
         });
+        var upBtn = document.getElementById("btnApplyUpdate");
+        if (upBtn) upBtn.onclick = function() { location.reload(); };
       }
       applyTheme();
       render();
