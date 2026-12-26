@@ -1,0 +1,10 @@
+{
+  "name": "Gedaan?",
+  "short_name": "Gedaan?",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#080d0b",
+  "theme_color": "#10b981",
+  "description": "Checks, agenda, Samen & Gezin PWA"
+}
