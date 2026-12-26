@@ -9,27 +9,28 @@
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
   <style>
     :root {
-      --bg: #0f1412;
-      --surface: #171f1c;
-      --surface-2: #1f2a26;
-      --text: #f2f6f4;
-      --muted: #9fb0a8;
+      --bg: #0d1210;
+      --surface: #151d1a;
+      --surface-2: #1d2723;
+      --text: #f3f7f5;
+      --muted: #98aba2;
       --accent: #22c55e;
       --accent-soft: rgba(34, 197, 94, 0.16);
       --warn: #f59e0b;
       --warn-soft: rgba(245, 158, 11, 0.16);
+      --danger: #ef4444;
       --border: rgba(255, 255, 255, 0.1);
       --radius: 16px;
       --pad: 14px;
       --gap: 10px;
     }
     body.light {
-      --bg: #f4f7f5;
+      --bg: #f3f6f4;
       --surface: #ffffff;
-      --surface-2: #eef3f0;
-      --text: #111815;
-      --muted: #55665e;
-      --border: rgba(17, 24, 21, 0.1);
+      --surface-2: #ecf1ee;
+      --text: #101714;
+      --muted: #586961;
+      --border: rgba(16, 23, 20, 0.1);
     }
     body.card-sharp { --radius: 6px; }
     body.card-minimal { --radius: 22px; }
@@ -39,12 +40,13 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
-      padding: calc(16px + env(safe-area-inset-top)) 14px calc(36px + env(safe-area-inset-bottom));
+      padding: calc(16px + env(safe-area-inset-top)) 14px calc(44px + env(safe-area-inset-bottom));
     }
-    .app { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
-    h1 { font-size: 1.35rem; letter-spacing: -0.02em; }
+    .app { max-width: 700px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+    h1 { font-size: 1.4rem; letter-spacing: -0.025em; }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
     button, input, select {
       font: inherit;
       color: var(--text);
@@ -53,29 +55,32 @@
       border-radius: 10px;
       padding: 8px 12px;
     }
-    button { cursor: pointer; font-weight: 600; }
+    button { cursor: pointer; font-weight: 600; transition: transform 0.08s ease, border-color 0.15s ease; }
+    button:active { transform: scale(0.98); }
     button.small { padding: 5px 9px; font-size: 0.82rem; }
-    button.primary { background: var(--accent); color: #06210f; border-color: transparent; }
+    button.primary { background: var(--accent); color: #05200e; border-color: transparent; }
     button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    button.danger { border-color: rgba(239, 68, 68, 0.4); color: #fca5a5; }
     .tabs {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
       background: var(--surface); padding: 5px; border-radius: var(--radius);
-      border: 1px solid var(--border); margin-bottom: var(--gap);
+      border: 1px solid var(--border);
     }
     .card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: var(--pad); margin-bottom: var(--gap);
+      border-radius: var(--radius); padding: var(--pad);
     }
     .muted { color: var(--muted); font-size: 0.86rem; }
-    .bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 8px 0 12px; }
-    .bar > div { height: 100%; background: var(--accent); transition: width 0.2s; }
+    .bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 8px 0 10px; }
+    .bar > div { height: 100%; background: var(--accent); transition: width 0.25s ease; }
     .check-item, .agenda-item {
       display: flex; justify-content: space-between; align-items: center;
       gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap;
     }
     .check-item:last-child, .agenda-item:last-child { border-bottom: 0; }
-    .pill { font-size: 0.76rem; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .pill { font-size: 0.75rem; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
     .pill.warn { background: var(--warn-soft); color: var(--warn); }
+    .pill.streak { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
     .drawer { display: none; }
     .drawer.open { display: block; }
     .swatches { display: flex; gap: 8px; margin-top: 8px; }
@@ -89,22 +94,28 @@
     .cal-day {
       background: var(--surface-2); border: 1px solid transparent; border-radius: 10px;
       padding: 6px 2px; font-size: 0.84rem; font-weight: 500;
-      display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 38px;
+      display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 40px;
     }
     .cal-day.empty { background: transparent; pointer-events: none; }
     .cal-day.today { border-color: var(--muted); }
     .cal-day.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
-    .cal-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+    .dots { display: flex; gap: 3px; height: 5px; }
+    .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+    .dot.warn { background: var(--warn); }
     .order-row {
       display: flex; justify-content: space-between; align-items: center;
       padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem;
     }
     .order-row:last-child { border-bottom: 0; }
     .edit-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .diag-box {
+      margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+      background: var(--surface-2); font-size: 0.8rem; color: var(--muted); word-break: break-word;
+    }
     .toast {
       position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
       background: var(--surface-2); border: 1px solid var(--accent);
-      padding: 8px 14px; border-radius: 999px; font-size: 0.88rem; display: none; z-index: 20;
+      padding: 8px 14px; border-radius: 999px; font-size: 0.88rem; display: none; z-index: 30;
     }
     @media (max-width: 540px) { .grid-form { grid-template-columns: 1fr; } }
   </style>
@@ -123,7 +134,7 @@
       </div>
     </header>
 
-    <section class="card drawer" id="styleDrawer" style="margin-bottom:0;">
+    <section class="card drawer" id="styleDrawer">
       <strong>Stijl &amp; kleur</strong>
       <div class="row" style="margin-top:8px;">
         <button id="btnTheme" type="button">Licht/Donker</button>
@@ -146,9 +157,9 @@
       </div>
     </section>
 
-    <section class="card drawer" id="syncDrawer" style="margin-bottom:0;">
-      <strong>Telefoonagenda ↔ Gedaan?</strong>
-      <p class="muted" style="margin-top:4px;">Importeer .ics-bestanden en deel/exporteer updates met verhoogde SEQUENCE.</p>
+    <section class="card drawer" id="syncDrawer">
+      <strong>Agenda-sync, back-up &amp; iOS-diagnose</strong>
+      <p class="muted" style="margin-top:4px;">Importeer/exporteer .ics, maak JSON-back-ups en check SW/cache-status op iPhone.</p>
       <div class="grid-form">
         <select id="syncMode">
           <option value="ics">Modus: .ics bestand (lokaal)</option>
@@ -157,11 +168,18 @@
         <input id="webhookUrl" placeholder="Optionele webhook URL (https://...)" />
         <button class="primary" id="btnFlushQueue" type="button">Verwerk wachtrij</button>
         <button id="btnClearQueue" type="button">Wis wachtrij</button>
+        <button id="btnExportJson" type="button">Exporteer JSON</button>
+        <label class="row" style="border:1px solid var(--border);border-radius:10px;padding:8px 12px;cursor:pointer;justify-content:center;">
+          Importeer JSON
+          <input type="file" id="jsonInput" accept="application/json,.json" style="display:none;" />
+        </label>
+        <button class="danger full" id="btnResetSw" type="button">Cache &amp; Service Worker herladen</button>
       </div>
       <div class="muted" id="syncQueueSummary" style="margin-top:8px;"></div>
+      <div class="diag-box" id="diagBox">Diagnose laden...</div>
     </section>
 
-    <section class="card drawer" id="proDrawer" style="margin-bottom:0;">
+    <section class="card drawer" id="proDrawer">
       <strong>Gedaan? Pro (voorbeeld)</strong>
       <p class="muted" style="margin-top:4px;">Onbeperkte groepen &amp; sportteams, slimme herinneringen, agenda-sync en back-up.</p>
       <div class="row" style="margin-top:8px;">
@@ -179,7 +197,15 @@
     const MEMBERS = ["Jij", "Sanne", "Bram", "Lisa"];
     const MONTHS = ["Januari", "Februari", "Maart", "April", "Mei", "Juni", "Juli", "Augustus", "September", "Oktober", "November", "December"];
     const DOW = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
-    const todayStr = new Date().toISOString().slice(0, 10);
+
+    function localDateStr(d = new Date()) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, "0");
+      const day = String(d.getDate()).padStart(2, "0");
+      return `${y}-${m}-${day}`;
+    }
+
+    const todayStr = localDateStr();
 
     const defaultState = {
       tab: "vandaag",
@@ -196,12 +222,13 @@
       calCollapsed: false,
       sectionOrder: ["calendar", "main"],
       editingAgendaId: null,
+      createKind: "proposal",
       syncConfig: { mode: "ics", webhookUrl: "" },
       pendingCalendarSync: [],
       habits: [
-        { id: "h1", title: "Deur op slot", cadence: "Dagelijks", doneAt: "08:12" },
-        { id: "h2", title: "Vitamines gepakt", cadence: "Dagelijks", doneAt: "" },
-        { id: "h3", title: "Planten water geven", cadence: "Elke 14 dagen", doneAt: "" }
+        { id: "h1", title: "Deur op slot", cadence: "Dagelijks", doneAt: "08:12", streak: 4 },
+        { id: "h2", title: "Vitamines gepakt", cadence: "Dagelijks", doneAt: "", streak: 2 },
+        { id: "h3", title: "Planten water geven", cadence: "Elke 14 dagen", doneAt: "", streak: 1 }
       ],
       agenda: [
         { id: "a1", uid: "gedaan-a1@local", sequence: 0, date: todayStr, time: "18:30", location: "", title: "Etentje voorbereiden", tag: "Eigen", source: "local" }
@@ -229,11 +256,14 @@
       ]
     };
 
-    function cloneDefault() {
-      return JSON.parse(JSON.stringify(defaultState));
-    }
-
+    function cloneDefault() { return JSON.parse(JSON.stringify(defaultState)); }
     let state = loadState();
+    let lastError = "";
+
+    window.addEventListener("error", (e) => {
+      lastError = `${e.message || "Error"} @ ${e.lineno || 0}`;
+      updateDiag();
+    });
 
     function loadState() {
       try {
@@ -272,19 +302,15 @@
 
     function escapeHtml(str) {
       return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
     }
 
     function escapeIcs(str) {
       return String(str || "")
-        .split("\\").join("\\\\")
-        .split(";").join("\\;")
-        .split(",").join("\\,")
-        .split("\r\n").join("\\n")
-        .split("\n").join("\\n");
+        .split("\").join("\\").split(";").join("\;").split(",").join("\,")
+        .split("
+").join("\n").split("
+").join("\n");
     }
 
     function buildIcsEvent(ev) {
@@ -292,27 +318,21 @@
       const tParts = (ev.time || "19:00").split(":");
       const hh = String(tParts[0] || "19").padStart(2, "0");
       const mm = String(tParts[1] || "00").padStart(2, "0");
-      const dtStart = `${dClean}T${hh}${mm}00`;
       const endH = String((Number(hh) + 1) % 24).padStart(2, "0");
-      const dtEnd = `${dClean}T${endH}${mm}00`;
       const nowStamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
-      const uid = ev.uid || `${ev.id || "ev"}@gedaan.app`;
-      const seq = Number(ev.sequence || 0);
       const lines = [
-        "BEGIN:VCALENDAR",
-        "VERSION:2.0",
-        "PRODID:-//Gedaan PWA//NL",
-        "BEGIN:VEVENT",
-        `UID:${escapeIcs(uid)}`,
+        "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gedaan PWA//NL", "BEGIN:VEVENT",
+        `UID:${escapeIcs(ev.uid || `${ev.id}@gedaan.app`)}`,
         `DTSTAMP:${nowStamp}`,
-        `DTSTART:${dtStart}`,
-        `DTEND:${dtEnd}`,
-        `SEQUENCE:${seq}`,
+        `DTSTART:${dClean}T${hh}${mm}00`,
+        `DTEND:${dClean}T${endH}${mm}00`,
+        `SEQUENCE:${Number(ev.sequence || 0)}`,
         `SUMMARY:${escapeIcs(ev.title || "Afspraak")}`
       ];
       if (ev.location) lines.push(`LOCATION:${escapeIcs(ev.location)}`);
       lines.push("END:VEVENT", "END:VCALENDAR");
-      return lines.join("\r\n");
+      return lines.join("
+");
     }
 
     async function shareOrDownloadIcs(ev) {
@@ -330,54 +350,47 @@
       const blob = new Blob([icsText], { type: "text/calendar;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
-      a.download = fileName;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
+      a.href = url; a.download = fileName;
+      document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
 
     function queueCalendarSync(action, entry) {
       state.pendingCalendarSync.push({
         id: "q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-        action,
-        entryId: entry.id,
-        uid: entry.uid,
-        sequence: Number(entry.sequence || 0),
+        action, entryId: entry.id, uid: entry.uid, sequence: Number(entry.sequence || 0),
         status: state.syncConfig.mode === "webhook" && state.syncConfig.webhookUrl ? "wacht op sync" : "ics klaar",
         createdAt: new Date().toISOString()
       });
     }
 
     function parseIcsText(icsText) {
-      const normalized = String(icsText || "").split("\r\n").join("\n").replace(/\n[ \t]/g, "");
+      const normalized = String(icsText || "").split("
+").join("
+").replace(/
+[ 	]/g, "");
       const blocks = normalized.split(/BEGIN:VEVENT/i).slice(1);
       const parsed = [];
-      for (let idx = 0; idx < blocks.length; idx++) {
-        const block = blocks[idx];
-        const endIdx = block.search(/END:VEVENT/i);
-        const body = endIdx >= 0 ? block.slice(0, endIdx) : block;
-        const lines = body.split("\n");
+      for (let i = 0; i < blocks.length; i++) {
+        const endIdx = blocks[i].search(/END:VEVENT/i);
+        const body = endIdx >= 0 ? blocks[i].slice(0, endIdx) : blocks[i];
+        const lines = body.split("
+");
         const field = (prefix) => {
           const line = lines.find(l => l.toUpperCase().indexOf(prefix.toUpperCase()) === 0);
           if (!line) return "";
           const colon = line.indexOf(":");
-          if (colon < 0) return "";
-          return line.slice(colon + 1).trim()
-            .split("\\n").join(" ")
-            .split("\\,").join(",")
-            .split("\\;").join(";");
+          return colon < 0 ? "" : line.slice(colon + 1).trim().split("\n").join(" ").split("\,").join(",").split("\;").join(";");
         };
-        const summary = field("SUMMARY");
-        const dtstart = field("DTSTART");
-        const uid = field("UID") || `ics-${Date.now()}-${idx}`;
-        const location = field("LOCATION");
-        const dm = dtstart.match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
+        const dm = field("DTSTART").match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
         if (!dm) continue;
-        const date = `${dm[1]}-${dm[2]}-${dm[3]}`;
-        const time = dm[4] && dm[5] ? `${dm[4]}:${dm[5]}` : "09:00";
-        parsed.push({ uid, date, time, location, title: summary || "Telefoonafspraak" });
+        parsed.push({
+          uid: field("UID") || `ics-${Date.now()}-${i}`,
+          date: `${dm[1]}-${dm[2]}-${dm[3]}`,
+          time: dm[4] && dm[5] ? `${dm[4]}:${dm[5]}` : "09:00",
+          location: field("LOCATION"),
+          title: field("SUMMARY") || "Telefoonafspraak"
+        });
       }
       return parsed;
     }
@@ -386,25 +399,28 @@
       const incoming = parseIcsText(icsText);
       let added = 0;
       for (const ev of incoming) {
-        const exists = state.agenda.some(
-          e => (e.uid && e.uid === ev.uid) || (e.date === ev.date && e.time === ev.time && e.title === ev.title)
-        );
+        const exists = state.agenda.some(e => (e.uid && e.uid === ev.uid) || (e.date === ev.date && e.time === ev.time && e.title === ev.title));
         if (!exists) {
           state.agenda.push({
             id: "ics_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
-            uid: ev.uid,
-            sequence: 0,
-            date: ev.date,
-            time: ev.time,
-            location: ev.location || "",
-            title: ev.title,
-            tag: "Telefoon",
-            source: "ics"
+            uid: ev.uid, sequence: 0, date: ev.date, time: ev.time,
+            location: ev.location || "", title: ev.title, tag: "Telefoon", source: "ics"
           });
           added++;
         }
       }
       return { total: incoming.length, added };
+    }
+
+    async function updateDiag() {
+      const el = document.getElementById("diagBox");
+      if (!el) return;
+      const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+      let swCount = 0;
+      if ("serviceWorker" in navigator) {
+        try { swCount = (await navigator.serviceWorker.getRegistrations()).length; } catch {}
+      }
+      el.textContent = `PWA: ${standalone ? "standalone" : "browser"} • SW: ${swCount} • Online: ${navigator.onLine ? "ja" : "nee"} • Fout: ${lastError || "geen"}`;
     }
 
     function applyTheme() {
@@ -413,26 +429,24 @@
       document.body.classList.toggle("density-compact", state.density === "compact");
       document.body.classList.remove("card-rounded", "card-sharp", "card-minimal");
       document.body.classList.add(state.cardStyle);
-      const cs = document.getElementById("cardStyle");
-      const ds = document.getElementById("densitySel");
-      const sm = document.getElementById("syncMode");
-      const wu = document.getElementById("webhookUrl");
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setVal("cardStyle", state.cardStyle);
+      setVal("densitySel", state.density);
+      setVal("syncMode", state.syncConfig.mode);
+      setVal("webhookUrl", state.syncConfig.webhookUrl);
       const sub = document.getElementById("subStatus");
-      const qs = document.getElementById("syncQueueSummary");
-      if (cs) cs.value = state.cardStyle;
-      if (ds) ds.value = state.density;
-      if (sm) sm.value = state.syncConfig.mode;
-      if (wu) wu.value = state.syncConfig.webhookUrl;
       if (sub) {
         const qCount = state.pendingCalendarSync.length;
         sub.textContent = (state.pro ? "Pro actief" : "Gratis basis") + (qCount ? ` • ${qCount} in wachtrij` : " • Lokaal");
       }
+      const qs = document.getElementById("syncQueueSummary");
       if (qs) {
         qs.textContent = state.pendingCalendarSync.length
           ? `Wachtrij (${state.pendingCalendarSync.length}): ` + state.pendingCalendarSync.slice(-3).map(q => `${q.action} (${q.status})`).join(" • ")
           : "Geen openstaande sync-items.";
       }
       renderOrderControls();
+      updateDiag();
     }
 
     function renderOrderControls() {
@@ -451,29 +465,28 @@
       list.querySelectorAll("[data-move]").forEach(btn => {
         btn.onclick = () => {
           const [idxStr, dirStr] = btn.dataset.move.split(":");
-          const idx = Number(idxStr);
-          const target = idx + Number(dirStr);
+          const idx = Number(idxStr), target = idx + Number(dirStr);
           if (target < 0 || target >= state.sectionOrder.length) return;
           const arr = [...state.sectionOrder];
           [arr[idx], arr[target]] = [arr[target], arr[idx]];
-          state.sectionOrder = arr;
-          saveState();
+          state.sectionOrder = arr; saveState();
         };
       });
     }
 
-    function dateHasEvents(dateStr) {
-      return state.agenda.some(e => e.date === dateStr) || state.items.some(i => i.date === dateStr);
+    function dateHasEvents(ds) {
+      return state.agenda.some(e => e.date === ds) || state.items.some(i => i.date === ds);
+    }
+
+    function dateHasConflict(ds) {
+      return state.agenda.filter(e => e.date === ds).length > 1;
     }
 
     function buildCalendarCard() {
       const card = document.createElement("section");
       card.className = "card";
-      card.style.marginBottom = "0";
-      const y = state.calYear;
-      const m = state.calMonth;
-      const first = new Date(y, m, 1);
-      const startOffset = (first.getDay() + 6) % 7;
+      const y = state.calYear, m = state.calMonth;
+      const startOffset = (new Date(y, m, 1).getDay() + 6) % 7;
       const daysInMonth = new Date(y, m + 1, 0).getDate();
 
       let cells = DOW.map(d => `<div class="cal-dow">${d}</div>`).join("");
@@ -483,8 +496,10 @@
         const cls = ["cal-day"];
         if (ds === todayStr) cls.push("today");
         if (ds === state.selectedDate) cls.push("selected");
-        const dot = dateHasEvents(ds) ? `<span class="cal-dot"></span>` : "";
-        cells += `<button type="button" class="${cls.join(" ")}" data-caldate="${ds}"><span>${day}</span>${dot}</button>`;
+        const dots = [];
+        if (dateHasEvents(ds)) dots.push(`<span class="dot"></span>`);
+        if (dateHasConflict(ds)) dots.push(`<span class="dot warn"></span>`);
+        cells += `<button type="button" class="${cls.join(" ")}" data-caldate="${ds}"><span>${day}</span><span class="dots">${dots.join("")}</span></button>`;
       }
 
       const dayAgenda = state.agenda.filter(e => e.date === state.selectedDate);
@@ -505,48 +520,26 @@
           </div>
         `}
       `;
-
-      card.querySelector("#calPrev").onclick = () => {
-        if (state.calMonth === 0) { state.calMonth = 11; state.calYear--; } else state.calMonth--;
-        saveState();
-      };
-      card.querySelector("#calNext").onclick = () => {
-        if (state.calMonth === 11) { state.calMonth = 0; state.calYear++; } else state.calMonth++;
-        saveState();
-      };
-      card.querySelector("#calToday").onclick = () => {
-        const now = new Date();
-        state.calYear = now.getFullYear();
-        state.calMonth = now.getMonth();
-        state.selectedDate = todayStr;
-        saveState();
-      };
+      card.querySelector("#calPrev").onclick = () => { if (state.calMonth === 0) { state.calMonth = 11; state.calYear--; } else state.calMonth--; saveState(); };
+      card.querySelector("#calNext").onclick = () => { if (state.calMonth === 11) { state.calMonth = 0; state.calYear++; } else state.calMonth++; saveState(); };
+      card.querySelector("#calToday").onclick = () => { const n = new Date(); state.calYear = n.getFullYear(); state.calMonth = n.getMonth(); state.selectedDate = todayStr; saveState(); };
       card.querySelector("#calToggle").onclick = () => { state.calCollapsed = !state.calCollapsed; saveState(); };
-      card.querySelectorAll("[data-caldate]").forEach(btn => {
-        btn.onclick = () => { state.selectedDate = btn.dataset.caldate; saveState(); };
-      });
+      card.querySelectorAll("[data-caldate]").forEach(btn => { btn.onclick = () => { state.selectedDate = btn.dataset.caldate; saveState(); }; });
       return card;
     }
 
     function syncToAgenda(item, labelDate, labelTime, extraTag, locationStr) {
-      const existingIdx = state.agenda.findIndex(e => e.sourceId === item.id);
-      const prevSeq = existingIdx >= 0 ? Number(state.agenda[existingIdx].sequence || 0) : -1;
+      const idx = state.agenda.findIndex(e => e.sourceId === item.id);
+      const prevSeq = idx >= 0 ? Number(state.agenda[idx].sequence || 0) : -1;
       const entry = {
-        id: existingIdx >= 0 ? state.agenda[existingIdx].id : "a_" + Date.now(),
-        uid: existingIdx >= 0 ? state.agenda[existingIdx].uid : `gedaan-${item.id}@local`,
-        sequence: prevSeq + 1,
-        sourceId: item.id,
-        date: labelDate,
-        time: labelTime || "19:00",
-        location: locationStr || item.location || "",
-        title: item.title,
-        tag: extraTag || item.group,
-        source: "samen"
+        id: idx >= 0 ? state.agenda[idx].id : "a_" + Date.now(),
+        uid: idx >= 0 ? state.agenda[idx].uid : `gedaan-${item.id}@local`,
+        sequence: prevSeq + 1, sourceId: item.id, date: labelDate, time: labelTime || "19:00",
+        location: locationStr || item.location || "", title: item.title, tag: extraTag || item.group, source: "samen"
       };
-      if (existingIdx >= 0) state.agenda[existingIdx] = entry;
-      else state.agenda.push(entry);
+      if (idx >= 0) state.agenda[idx] = entry; else state.agenda.push(entry);
       item.confirmed = true;
-      queueCalendarSync(existingIdx >= 0 ? "update" : "create", entry);
+      queueCalendarSync(idx >= 0 ? "update" : "create", entry);
       return entry;
     }
 
@@ -554,32 +547,26 @@
       if (item.kind === "training") {
         const yes = Object.entries(item.attendance).filter(([, v]) => v === "yes").map(([k]) => k);
         const no = Object.entries(item.attendance).filter(([, v]) => v === "no").map(([k]) => k);
-        return [
-          `${item.title} (${item.group}) - ${item.date}`,
-          `Verzamelen: ${item.gatherTime} | Start: ${item.startTime} | ${item.location}`,
-          `Aanwezig (${yes.length}): ${yes.join(", ") || "-"}`,
-          `Afwezig (${no.length}): ${no.join(", ") || "-"}`
-        ].join("\n");
+        return [`${item.title} (${item.group}) - ${item.date}`, `Verzamelen: ${item.gatherTime} | Start: ${item.startTime} | ${item.location}`, `Aanwezig (${yes.length}): ${yes.join(", ") || "-"}`, `Afwezig (${no.length}): ${no.join(", ") || "-"}`].join("
+");
       }
-      if (item.kind === "poll") {
-        return `${item.title} (${item.group})\n` + item.options.map(o => `- ${o.label}: ${o.votes.length} stemmen`).join("\n");
-      }
+      if (item.kind === "poll") return `${item.title} (${item.group})
+` + item.options.map(o => `- ${o.label}: ${o.votes.length} stemmen`).join("
+");
       return `${item.title} (${item.group}) op ${item.date} om ${item.time}`;
     }
 
     function buildMainBlock() {
       const wrap = document.createElement("div");
       wrap.innerHTML = `
-        <nav class="tabs">
+        <nav class="tabs" style="margin-bottom:var(--gap);">
           <button class="tab ${state.tab === "vandaag" ? "active" : ""}" type="button" data-tab="vandaag">Vandaag</button>
           <button class="tab ${state.tab === "agenda" ? "active" : ""}" type="button" data-tab="agenda">Agenda</button>
           <button class="tab ${state.tab === "samen" ? "active" : ""}" type="button" data-tab="samen">Samen</button>
         </nav>
         <main id="view"></main>
       `;
-      wrap.querySelectorAll(".tab").forEach(t => {
-        t.onclick = () => { state.tab = t.dataset.tab; saveState(); };
-      });
+      wrap.querySelectorAll(".tab").forEach(t => { t.onclick = () => { state.tab = t.dataset.tab; saveState(); }; });
       const view = wrap.querySelector("#view");
       if (state.tab === "vandaag") renderVandaag(view);
       if (state.tab === "agenda") renderAgenda(view);
@@ -602,15 +589,21 @@
       const pct = state.habits.length ? Math.round((doneCount / state.habits.length) * 100) : 0;
       const list = state.onlyOpen ? state.habits.filter(h => !h.doneAt) : state.habits;
       view.innerHTML = `
-        <div class="card">
-          <div class="row" style="justify-content:space-between;">
+        <div class="card" style="margin-bottom:var(--gap);">
+          <div class="between">
             <strong>${doneCount} van ${state.habits.length} klaar</strong>
-            <button id="toggleOpen" type="button">${state.onlyOpen ? "Toon alles" : "Alleen open"}</button>
+            <div class="row">
+              <button id="toggleOpen" type="button" class="small">${state.onlyOpen ? "Toon alles" : "Alleen open"}</button>
+              <button id="resetDay" type="button" class="small">Nieuwe dag</button>
+            </div>
           </div>
           <div class="bar"><div style="width:${pct}%"></div></div>
           ${list.map(h => `
             <div class="check-item">
-              <div><div><strong>${escapeHtml(h.title)}</strong></div><div class="muted">${escapeHtml(h.cadence)}</div></div>
+              <div>
+                <div class="row"><strong>${escapeHtml(h.title)}</strong><span class="pill streak">🔥 ${Number(h.streak || 0)}</span></div>
+                <div class="muted">${escapeHtml(h.cadence)}</div>
+              </div>
               <button type="button" class="${h.doneAt ? "active" : "primary"}" data-habit="${escapeHtml(h.id)}">${h.doneAt ? "Gedaan " + escapeHtml(h.doneAt) : "Check"}</button>
             </div>
           `).join("") || `<div class="muted">Alles is vandaag al afgevinkt.</div>`}
@@ -619,26 +612,26 @@
           <strong>Nieuwe check</strong>
           <div class="grid-form">
             <input id="habitTitle" placeholder="Bijv. Deur op slot" />
-            <select id="habitCadence">
-              <option>Dagelijks</option><option>Wekelijks</option><option>Elke 14 dagen</option><option>Maandelijks</option>
-            </select>
+            <select id="habitCadence"><option>Dagelijks</option><option>Wekelijks</option><option>Elke 14 dagen</option><option>Maandelijks</option></select>
             <button class="primary full" id="addHabit" type="button">Toevoegen</button>
           </div>
         </div>
       `;
       view.querySelector("#toggleOpen").onclick = () => { state.onlyOpen = !state.onlyOpen; saveState(); };
+      view.querySelector("#resetDay").onclick = () => { state.habits.forEach(h => { h.doneAt = ""; }); showToast("Dag gereset"); saveState(); };
       view.querySelectorAll("[data-habit]").forEach(btn => {
         btn.onclick = () => {
           const h = state.habits.find(x => x.id === btn.dataset.habit);
           if (!h) return;
-          h.doneAt = h.doneAt ? "" : new Date().toTimeString().slice(0, 5);
+          if (h.doneAt) { h.doneAt = ""; h.streak = Math.max(0, Number(h.streak || 0) - 1); }
+          else { h.doneAt = new Date().toTimeString().slice(0, 5); h.streak = Number(h.streak || 0) + 1; }
           saveState();
         };
       });
       view.querySelector("#addHabit").onclick = () => {
         const title = view.querySelector("#habitTitle").value.trim();
         if (!title) return;
-        state.habits.push({ id: "h_" + Date.now(), title, cadence: view.querySelector("#habitCadence").value, doneAt: "" });
+        state.habits.push({ id: "h_" + Date.now(), title, cadence: view.querySelector("#habitCadence").value, doneAt: "", streak: 0 });
         saveState();
       };
     }
@@ -646,8 +639,8 @@
     function renderAgenda(view) {
       const items = state.agenda.filter(e => e.date === state.selectedDate);
       view.innerHTML = `
-        <div class="card">
-          <div class="row" style="justify-content:space-between;">
+        <div class="card" style="margin-bottom:var(--gap);">
+          <div class="between">
             <strong>Dagplanner (${escapeHtml(state.selectedDate)})</strong>
             <div class="row">
               <input type="date" id="agendaDate" value="${escapeHtml(state.selectedDate)}" />
@@ -669,6 +662,7 @@
                   <div class="row">
                     <button type="button" class="small" data-edit-ag="${escapeHtml(e.id)}">Bewerk</button>
                     <button type="button" class="small" data-ics-ag="${escapeHtml(e.id)}">.ics</button>
+                    <button type="button" class="small danger" data-del-ag="${escapeHtml(e.id)}">×</button>
                   </div>
                   ${isEditing ? `
                     <div class="edit-box full">
@@ -697,49 +691,32 @@
           </div>
         </div>
       `;
-
       view.querySelector("#agendaDate").onchange = e => { state.selectedDate = e.target.value; saveState(); };
       view.querySelector("#icsInput").onchange = async e => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
-        const text = await file.text();
-        const res = importIcsEvents(text);
-        showToast(`.ics: ${res.added} nieuw van ${res.total}`);
-        saveState();
+        const res = importIcsEvents(await file.text());
+        showToast(`.ics: ${res.added} nieuw van ${res.total}`); saveState();
       };
       view.querySelector("#addAg").onclick = async () => {
         const title = view.querySelector("#agTitle").value.trim();
         if (!title) return;
         const entry = {
-          id: "a_" + Date.now(),
-          uid: `gedaan-${Date.now()}@local`,
-          sequence: 0,
-          date: state.selectedDate,
-          time: view.querySelector("#agTime").value || "10:00",
-          location: view.querySelector("#agLoc").value.trim(),
-          title,
-          tag: "Eigen",
-          source: "local"
+          id: "a_" + Date.now(), uid: `gedaan-${Date.now()}@local`, sequence: 0,
+          date: state.selectedDate, time: view.querySelector("#agTime").value || "10:00",
+          location: view.querySelector("#agLoc").value.trim(), title, tag: "Eigen", source: "local"
         };
-        state.agenda.push(entry);
-        queueCalendarSync("create", entry);
-        saveState();
-        await shareOrDownloadIcs(entry);
-        showToast("Opgeslagen & .ics klaar");
+        state.agenda.push(entry); queueCalendarSync("create", entry); saveState();
+        await shareOrDownloadIcs(entry); showToast("Opgeslagen & .ics klaar");
       };
       view.querySelectorAll("[data-ics-ag]").forEach(b => {
-        b.onclick = async () => {
-          const ev = state.agenda.find(x => x.id === b.dataset.icsAg);
-          if (!ev) return;
-          await shareOrDownloadIcs(ev);
-          showToast(".ics klaar voor agenda");
-        };
+        b.onclick = async () => { const ev = state.agenda.find(x => x.id === b.dataset.icsAg); if (ev) { await shareOrDownloadIcs(ev); showToast(".ics klaar"); } };
+      });
+      view.querySelectorAll("[data-del-ag]").forEach(b => {
+        b.onclick = () => { state.agenda = state.agenda.filter(x => x.id !== b.dataset.delAg); showToast("Verwijderd"); saveState(); };
       });
       view.querySelectorAll("[data-edit-ag]").forEach(b => {
-        b.onclick = () => {
-          state.editingAgendaId = state.editingAgendaId === b.dataset.editAg ? null : b.dataset.editAg;
-          saveState();
-        };
+        b.onclick = () => { state.editingAgendaId = state.editingAgendaId === b.dataset.editAg ? null : b.dataset.editAg; saveState(); };
       });
       const saveBtn = view.querySelector("#saveEditAg");
       if (saveBtn) {
@@ -751,46 +728,59 @@
           ev.time = view.querySelector("#edTime").value || ev.time;
           ev.location = view.querySelector("#edLoc").value.trim();
           ev.sequence = Number(ev.sequence || 0) + 1;
-          state.selectedDate = ev.date;
-          state.editingAgendaId = null;
-          queueCalendarSync("update", ev);
-          saveState();
-          await shareOrDownloadIcs(ev);
-          showToast("Bijgewerkt (seq +1)");
+          state.selectedDate = ev.date; state.editingAgendaId = null;
+          queueCalendarSync("update", ev); saveState();
+          await shareOrDownloadIcs(ev); showToast("Bijgewerkt (seq +1)");
         };
       }
       const cancelBtn = view.querySelector("#cancelEditAg");
-      if (cancelBtn) {
-        cancelBtn.onclick = () => { state.editingAgendaId = null; saveState(); };
-      }
+      if (cancelBtn) cancelBtn.onclick = () => { state.editingAgendaId = null; saveState(); };
     }
 
     function renderSamen(view) {
+      const k = state.createKind;
       view.innerHTML = `
-        <div class="card">
-          <div class="row" style="justify-content:space-between;">
+        <div class="card" style="margin-bottom:var(--gap);">
+          <div class="between">
             <strong>Actief lid</strong>
             <select id="memberSel">${MEMBERS.map(m => `<option ${m === state.activeMember ? "selected" : ""}>${escapeHtml(m)}</option>`).join("")}</select>
           </div>
         </div>
+
+        <div class="card" style="margin-bottom:var(--gap);">
+          <strong>Nieuw voorstel / poll / training</strong>
+          <div class="grid-form">
+            <select id="newKind">
+              <option value="proposal" ${k === "proposal" ? "selected" : ""}>Voorstel (1 datum)</option>
+              <option value="poll" ${k === "poll" ? "selected" : ""}>Poll (meerdere data)</option>
+              <option value="training" ${k === "training" ? "selected" : ""}>Training</option>
+            </select>
+            <input id="newGroup" placeholder="Groep (bijv. Familie)" value="Familie" />
+            <input id="newTitle" class="full" placeholder="Titel (bijv. Zondagse lunch)" />
+            ${k === "poll" ? `
+              <input id="newOpt1" placeholder="Optie 1 (bijv. Za 14 nov)" />
+              <input id="newOpt1Date" type="date" value="${escapeHtml(state.selectedDate)}" />
+              <input id="newOpt2" placeholder="Optie 2 (bijv. Zo 15 nov)" />
+              <input id="newOpt2Date" type="date" value="${escapeHtml(state.selectedDate)}" />
+            ` : `
+              <input id="newDate" type="date" value="${escapeHtml(state.selectedDate)}" />
+              <input id="newTime" type="time" value="19:00" />
+              <input id="newLoc" class="full" placeholder="Locatie (optioneel)" />
+            `}
+            <button class="primary full" id="addItem" type="button">Plaatsen in Samen</button>
+          </div>
+        </div>
+
         ${state.items.map(item => {
-          const phoneConflicts = item.date
-            ? state.agenda.filter(e => e.date === item.date && e.sourceId !== item.id).length
-            : 0;
+          const phoneConflicts = item.date ? state.agenda.filter(e => e.date === item.date && e.sourceId !== item.id).length : 0;
           if (item.kind === "training") {
             const yesCount = Object.values(item.attendance).filter(v => v === "yes").length;
             return `
-              <div class="card">
-                <div class="row" style="justify-content:space-between;">
-                  <strong>${escapeHtml(item.title)}</strong>
-                  <span class="pill">${escapeHtml(item.group)} • Training</span>
-                </div>
+              <div class="card" style="margin-bottom:var(--gap);">
+                <div class="between"><strong>${escapeHtml(item.title)}</strong><span class="pill">${escapeHtml(item.group)} • Training</span></div>
                 <div class="muted" style="margin:4px 0 8px;">${escapeHtml(item.date)} • Verzamelen ${escapeHtml(item.gatherTime)} • Start ${escapeHtml(item.startTime)} • ${escapeHtml(item.location)}</div>
-                <div class="row" style="margin-bottom:6px;">
-                  <span class="muted">Aanwezig: ${yesCount} (min. ${item.minAttendees})</span>
-                  ${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}
-                </div>
-                <div class="row" style="margin-top:8px;">
+                <div class="row" style="margin-bottom:6px;"><span class="muted">Aanwezig: ${yesCount} (min. ${item.minAttendees})</span>${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}</div>
+                <div class="row">
                   ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.attendance[state.activeMember] === st ? "active" : ""}" data-att="${escapeHtml(item.id)}:${st}">${st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig"}</button>`).join("")}
                   <button type="button" data-wa="${escapeHtml(item.id)}">WhatsApp</button>
                   <button type="button" class="primary" data-conf-tr="${escapeHtml(item.id)}">${item.confirmed ? "Bijgewerkt + .ics" : "In agenda"}</button>
@@ -800,11 +790,8 @@
           if (item.kind === "poll") {
             const best = [...item.options].sort((a, b) => b.votes.length - a.votes.length)[0];
             return `
-              <div class="card">
-                <div class="row" style="justify-content:space-between;">
-                  <strong>${escapeHtml(item.title)}</strong>
-                  <span class="pill">${escapeHtml(item.group)} • Poll</span>
-                </div>
+              <div class="card" style="margin-bottom:var(--gap);">
+                <div class="between"><strong>${escapeHtml(item.title)}</strong><span class="pill">${escapeHtml(item.group)} • Poll</span></div>
                 ${item.options.map(o => `
                   <div class="check-item">
                     <span>${escapeHtml(o.label)} ${o.id === best.id ? '<span class="pill">Beste optie</span>' : ""}</span>
@@ -818,15 +805,9 @@
               </div>`;
           }
           return `
-            <div class="card">
-              <div class="row" style="justify-content:space-between;">
-                <strong>${escapeHtml(item.title)}</strong>
-                <span class="pill">${escapeHtml(item.group)} • 1 datum</span>
-              </div>
-              <div class="row" style="margin:4px 0 8px;">
-                <span class="muted">${escapeHtml(item.date)} om ${escapeHtml(item.time)}</span>
-                ${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}
-              </div>
+            <div class="card" style="margin-bottom:var(--gap);">
+              <div class="between"><strong>${escapeHtml(item.title)}</strong><span class="pill">${escapeHtml(item.group)} • 1 datum</span></div>
+              <div class="row" style="margin:4px 0 8px;"><span class="muted">${escapeHtml(item.date)} om ${escapeHtml(item.time)}</span>${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}</div>
               <div class="row">
                 ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.votes[state.activeMember] === st ? "active" : ""}" data-prop="${escapeHtml(item.id)}:${st}">${st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet"}</button>`).join("")}
                 <button type="button" data-wa="${escapeHtml(item.id)}">WhatsApp</button>
@@ -835,79 +816,48 @@
             </div>`;
         }).join("")}
       `;
-      view.querySelector("#memberSel").onchange = e => { state.activeMember = e.target.value; saveState(); };
-      view.querySelectorAll("[data-prop]").forEach(b => b.onclick = () => {
-        const [id, st] = b.dataset.prop.split(":");
-        const it = state.items.find(x => x.id === id);
-        if (it) { it.votes[state.activeMember] = st; saveState(); }
-      });
-      view.querySelectorAll("[data-att]").forEach(b => b.onclick = () => {
-        const [id, st] = b.dataset.att.split(":");
-        const it = state.items.find(x => x.id === id);
-        if (it) { it.attendance[state.activeMember] = st; saveState(); }
-      });
-      view.querySelectorAll("[data-poll]").forEach(b => b.onclick = () => {
-        const [id, oid] = b.dataset.poll.split(":");
-        const it = state.items.find(x => x.id === id);
-        const opt = it && it.options.find(o => o.id === oid);
-        if (!opt) return;
-        if (opt.votes.includes(state.activeMember)) opt.votes = opt.votes.filter(x => x !== state.activeMember);
-        else opt.votes.push(state.activeMember);
-        saveState();
-      });
-      view.querySelectorAll("[data-conf-prop]").forEach(b => b.onclick = async () => {
-        const it = state.items.find(x => x.id === b.dataset.confProp);
-        if (!it) return;
-        const ev = syncToAgenda(it, it.date, it.time, "Samen • " + it.group, it.location);
-        saveState();
-        await shareOrDownloadIcs(ev);
-        showToast("In Agenda & .ics klaar");
-      });
-      view.querySelectorAll("[data-conf-poll]").forEach(b => b.onclick = async () => {
-        const it = state.items.find(x => x.id === b.dataset.confPoll);
-        if (!it) return;
-        const best = [...it.options].sort((a, b2) => b2.votes.length - a.votes.length)[0];
-        const ev = syncToAgenda(it, best.date || state.selectedDate, "13:00", "Poll • " + best.label, "");
-        saveState();
-        await shareOrDownloadIcs(ev);
-        showToast("Beste optie in Agenda & .ics klaar");
-      });
-      view.querySelectorAll("[data-conf-tr]").forEach(b => b.onclick = async () => {
-        const it = state.items.find(x => x.id === b.dataset.confTr);
-        if (!it) return;
-        const ev = syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group, it.location);
-        saveState();
-        await shareOrDownloadIcs(ev);
-        showToast("Training in Agenda & .ics klaar");
-      });
-      view.querySelectorAll("[data-wa]").forEach(b => b.onclick = async () => {
-        const it = state.items.find(x => x.id === b.dataset.wa);
-        if (!it) return;
-        try {
-          await navigator.clipboard.writeText(whatsappText(it));
-          showToast("WhatsApp-tekst gekopieerd");
-        } catch {
-          showToast("Kopieer niet ondersteund");
+
+      view.querySelector("#newKind").onchange = e => { state.createKind = e.target.value; saveState(); };
+      view.querySelector("#addItem").onclick = () => {
+        const title = view.querySelector("#newTitle").value.trim();
+        const group = view.querySelector("#newGroup").value.trim() || "Groep";
+        if (!title) return;
+        const id = "i_" + Date.now();
+        if (state.createKind === "poll") {
+          const l1 = view.querySelector("#newOpt1").value.trim() || "Optie A";
+          const d1 = view.querySelector("#newOpt1Date").value || state.selectedDate;
+          const l2 = view.querySelector("#newOpt2").value.trim() || "Optie B";
+          const d2 = view.querySelector("#newOpt2Date").value || state.selectedDate;
+          state.items.unshift({ id, kind: "poll", group, title, options: [{ id: "o1", label: l1, date: d1, votes: [state.activeMember] }, { id: "o2", label: l2, date: d2, votes: [] }], confirmed: false });
+        } else if (state.createKind === "training") {
+          const date = view.querySelector("#newDate").value || state.selectedDate;
+          const startTime = view.querySelector("#newTime").value || "19:30";
+          state.items.unshift({ id, kind: "training", group, title, date, gatherTime: startTime, startTime, location: view.querySelector("#newLoc").value.trim() || "Veld 1", minAttendees: 3, attendance: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "maybe" }, confirmed: false });
+        } else {
+          state.items.unshift({ id, kind: "proposal", group, title, date: view.querySelector("#newDate").value || state.selectedDate, time: view.querySelector("#newTime").value || "19:00", location: view.querySelector("#newLoc").value.trim(), votes: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "maybe" }, confirmed: false });
         }
-      });
+        showToast("Toegevoegd aan Samen"); saveState();
+      };
+      view.querySelector("#memberSel").onchange = e => { state.activeMember = e.target.value; saveState(); };
+      view.querySelectorAll("[data-prop]").forEach(b => b.onclick = () => { const [id, st] = b.dataset.prop.split(":"); const it = state.items.find(x => x.id === id); if (it) { it.votes[state.activeMember] = st; saveState(); } });
+      view.querySelectorAll("[data-att]").forEach(b => b.onclick = () => { const [id, st] = b.dataset.att.split(":"); const it = state.items.find(x => x.id === id); if (it) { it.attendance[state.activeMember] = st; saveState(); } });
+      view.querySelectorAll("[data-poll]").forEach(b => b.onclick = () => { const [id, oid] = b.dataset.poll.split(":"); const opt = state.items.find(x => x.id === id)?.options.find(o => o.id === oid); if (!opt) return; opt.votes = opt.votes.includes(state.activeMember) ? opt.votes.filter(x => x !== state.activeMember) : [...opt.votes, state.activeMember]; saveState(); });
+      view.querySelectorAll("[data-conf-prop]").forEach(b => b.onclick = async () => { const it = state.items.find(x => x.id === b.dataset.confProp); if (!it) return; const ev = syncToAgenda(it, it.date, it.time, "Samen • " + it.group, it.location); saveState(); await shareOrDownloadIcs(ev); showToast("In Agenda & .ics klaar"); });
+      view.querySelectorAll("[data-conf-poll]").forEach(b => b.onclick = async () => { const it = state.items.find(x => x.id === b.dataset.confPoll); if (!it) return; const best = [...it.options].sort((a, b2) => b2.votes.length - a.votes.length)[0]; const ev = syncToAgenda(it, best.date || state.selectedDate, "13:00", "Poll • " + best.label, ""); saveState(); await shareOrDownloadIcs(ev); showToast("Beste optie in Agenda & .ics klaar"); });
+      view.querySelectorAll("[data-conf-tr]").forEach(b => b.onclick = async () => { const it = state.items.find(x => x.id === b.dataset.confTr); if (!it) return; const ev = syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group, it.location); saveState(); await shareOrDownloadIcs(ev); showToast("Training in Agenda & .ics klaar"); });
+      view.querySelectorAll("[data-wa]").forEach(b => b.onclick = async () => { const it = state.items.find(x => x.id === b.dataset.wa); if (!it) return; try { await navigator.clipboard.writeText(whatsappText(it)); showToast("WhatsApp-tekst gekopieerd"); } catch { showToast("Kopieer niet ondersteund"); } });
     }
 
     const sw = document.getElementById("swatches");
     ACCENTS.forEach(hex => {
-      const d = document.createElement("button");
-      d.type = "button";
-      d.className = "swatch";
-      d.style.background = hex;
-      d.onclick = () => { state.accent = hex; saveState(); };
-      sw.appendChild(d);
+      const d = document.createElement("button"); d.type = "button"; d.className = "swatch"; d.style.background = hex;
+      d.onclick = () => { state.accent = hex; saveState(); }; sw.appendChild(d);
     });
 
     function closeDrawersExcept(keepId) {
       ["styleDrawer", "syncDrawer", "proDrawer"].forEach(id => {
         const el = document.getElementById(id);
-        if (!el) return;
-        if (id === keepId) el.classList.toggle("open");
-        else el.classList.remove("open");
+        if (el) el.classList.toggle("open", id === keepId ? !el.classList.contains("open") : false);
       });
     }
 
@@ -924,33 +874,48 @@
       if (!state.pendingCalendarSync.length) { showToast("Geen items in wachtrij"); return; }
       if (state.syncConfig.mode === "webhook" && state.syncConfig.webhookUrl) {
         try {
-          const res = await fetch(state.syncConfig.webhookUrl, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ queue: state.pendingCalendarSync })
-          });
+          const res = await fetch(state.syncConfig.webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ queue: state.pendingCalendarSync }) });
           if (!res.ok) throw new Error("HTTP " + res.status);
-          state.pendingCalendarSync = [];
-          showToast("Webhook gesynchroniseerd");
-        } catch {
-          showToast("Webhook mislukt; blijft in wachtrij");
-        }
+          state.pendingCalendarSync = []; showToast("Webhook gesynchroniseerd");
+        } catch { showToast("Webhook mislukt; blijft in wachtrij"); }
       } else {
         state.pendingCalendarSync = state.pendingCalendarSync.map(q => ({ ...q, status: "ics klaar" }));
         showToast("Gebruik .ics-knoppen per afspraak");
       }
       saveState();
     };
-    document.getElementById("btnTogglePro").onclick = () => {
-      state.pro = !state.pro;
-      showToast(state.pro ? "Test-Pro aan" : "Test-Pro uit");
-      saveState();
+    document.getElementById("btnExportJson").onclick = () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a"); a.href = url; a.download = `gedaan-backup-${todayStr}.json`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      showToast("JSON-back-up gedownload");
     };
+    document.getElementById("jsonInput").onchange = async e => {
+      const f = e.target.files && e.target.files[0]; if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        state = { ...cloneDefault(), ...parsed };
+        showToast("Back-up hersteld"); saveState();
+      } catch { showToast("Ongeldig JSON-bestand"); }
+    };
+    document.getElementById("btnResetSw").onclick = async () => {
+      if ("serviceWorker" in navigator) {
+        const regs = await navigator.serviceWorker.getRegistrations();
+        await Promise.all(regs.map(r => r.unregister()));
+      }
+      if ("caches" in window) {
+        const keys = await caches.keys();
+        await Promise.all(keys.map(k => caches.delete(k)));
+      }
+      showToast("Cache gewist, herladen...");
+      setTimeout(() => location.reload(), 400);
+    };
+    document.getElementById("btnTogglePro").onclick = () => { state.pro = !state.pro; showToast(state.pro ? "Test-Pro aan" : "Test-Pro uit"); saveState(); };
 
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
-        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
-      });
+      window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {}); });
     }
 
     applyTheme();
