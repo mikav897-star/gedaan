@@ -230,6 +230,47 @@
     .update-banner.show { display: flex; }
     .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-top: 8px; }
     .stat-box { background: var(--surface-2); border-radius: var(--radius-sm); padding: 8px 10px; font-size: 0.82rem; }
+
+    .focus-strip {
+      display: grid; grid-template-columns: 1.2fr 1fr; gap: var(--gap);
+    }
+    .focus-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 12px 14px; box-shadow: var(--shadow);
+      display: flex; flex-direction: column; justify-content: space-between; gap: 8px;
+    }
+    .focus-title { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); font-weight: 750; }
+    .focus-main { font-weight: 750; font-size: 0.96rem; line-height: 1.25; }
+    .quick-bar {
+      display: flex; gap: 8px; align-items: center;
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 8px 10px; box-shadow: var(--shadow);
+    }
+    .quick-bar input { flex: 1; min-width: 0; background: var(--surface-2); }
+    .mobile-dock {
+      display: none;
+    }
+    @media (max-width: 680px) {
+      .focus-strip { grid-template-columns: 1fr; }
+      body { padding-bottom: calc(92px + env(safe-area-inset-bottom)); }
+      .tabs { display: none !important; }
+      .mobile-dock {
+        position: fixed; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom));
+        z-index: 40; display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+        background: var(--surface-elev); border: 1px solid var(--border);
+        border-radius: 20px; padding: 6px; box-shadow: var(--shadow);
+        backdrop-filter: blur(14px);
+      }
+      .mobile-dock.four { grid-template-columns: repeat(4, 1fr); }
+      .mobile-dock button {
+        background: transparent; border-color: transparent; color: var(--muted);
+        padding: 8px 4px; font-size: 0.78rem; border-radius: 14px;
+      }
+      .mobile-dock button.active {
+        background: var(--accent-soft); border-color: rgba(16, 185, 129, 0.35); color: var(--accent);
+      }
+      .toast { bottom: calc(82px + env(safe-area-inset-bottom)); }
+    }
 </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
   <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -286,6 +327,33 @@
       <div class="kpi"><div class="kpi-label" id="kpi1Label">Vandaag</div><div class="kpi-val" id="kpiDone">0/0</div></div>
       <div class="kpi"><div class="kpi-label" id="kpi2Label">Dag-afspraken</div><div class="kpi-val" id="kpiAgenda">0</div></div>
       <div class="kpi"><div class="kpi-label" id="kpi3Label">Samen open</div><div class="kpi-val" id="kpiSamen">0</div></div>
+    </section>
+
+    <section class="focus-strip" id="focusStrip">
+      <div class="focus-card">
+        <div>
+          <div class="focus-title">Eerstvolgende vandaag</div>
+          <div class="focus-main" id="focusNextEvent">Laden...</div>
+        </div>
+        <div class="row">
+          <button type="button" class="small" id="focusJumpAgenda">Open agenda</button>
+        </div>
+      </div>
+      <div class="focus-card">
+        <div>
+          <div class="focus-title">Volgende open check</div>
+          <div class="focus-main" id="focusNextHabit">Laden...</div>
+        </div>
+        <div class="row">
+          <button type="button" class="small primary" id="focusCheckBtn">Vink af</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="quick-bar" id="quickBar">
+      <input id="quickAddInput" placeholder="Snel toevoegen: check of afspraak (bijv. 14:00 Tandarts)..." />
+      <button type="button" class="small primary" id="quickAddCheck">+ Check</button>
+      <button type="button" class="small" id="quickAddAg">+ Agenda</button>
     </section>
 
     <section class="card drawer" id="styleDrawer">
@@ -351,6 +419,8 @@
 
     <div class="sections-wrap" id="sectionsWrap"></div>
   </div>
+
+  <nav class="mobile-dock" id="mobileDock" aria-label="Snelle navigatie"></nav>
 
   <div class="toast" id="toast">
     <span id="toastMsg"></span>
@@ -425,7 +495,7 @@
         selectedDate: todayStr,
         calYear: new Date().getFullYear(),
         calMonth: new Date().getMonth(),
-        calCollapsed: false,
+        calCollapsed: true,
         sectionOrder: ["calendar", "main"],
         editingAgendaId: null,
         editingHabitId: null,
@@ -856,7 +926,110 @@
           if (k2) k2.textContent = String(dayAgendaCount);
           if (k3) k3.textContent = String(openSamenCount);
         }
+        renderFocusAndDock();
       }
+
+      function renderFocusAndDock() {
+        var fe = document.getElementById("focusNextEvent");
+        var fh = document.getElementById("focusNextHabit");
+        var fcb = document.getElementById("focusCheckBtn");
+        var fja = document.getElementById("focusJumpAgenda");
+        var dock = document.getElementById("mobileDock");
+
+        if (state.mode === "family") {
+          var nextRide = state.family.rides.slice().sort(function(a, b) { return (a.date + a.time).localeCompare(b.date + b.time); })[0];
+          var nextChore = state.family.chores.find(function(c) { return !c.done; });
+          if (fe) fe.textContent = nextRide ? (nextRide.date + " " + nextRide.time + " • " + nextRide.title) : "Geen ritten gepland";
+          if (fh) fh.textContent = nextChore ? (nextChore.title + " (" + nextChore.assignee + ")") : "Alle klusjes klaar";
+          if (fcb) {
+            fcb.textContent = nextChore ? "Klaar" : "Alles klaar";
+            fcb.disabled = !nextChore;
+            fcb.onclick = function() {
+              if (!nextChore) return;
+              nextChore.done = true;
+              nextChore.streak = Number(nextChore.streak || 0) + 1;
+              saveState();
+            };
+          }
+          if (fja) fja.onclick = function() { state.tab = "ritten"; saveState(); };
+          if (dock) {
+            dock.className = "mobile-dock four";
+            var ftabs = [["klusjes", "Klusjes"], ["huiswerk", "School"], ["ritten", "Ritten"], ["gezins-samen", "Samen"]];
+            dock.innerHTML = ftabs.map(function(t) {
+              return '<button type="button" class="' + (state.tab === t[0] ? "active" : "") + '" data-dock="' + t[0] + '">' + t[1] + '</button>';
+            }).join("");
+          }
+        } else {
+          var evs = getAgendaForDate(todayStr);
+          var nextEv = evs[0];
+          var nextHab = state.habits.find(function(h) { return !h.doneAt; });
+          if (fe) fe.textContent = nextEv ? (nextEv.time + " • " + nextEv.title) : "Geen afspraken vandaag";
+          if (fh) fh.textContent = nextHab ? nextHab.title : "Alle checks klaar";
+          if (fcb) {
+            fcb.textContent = nextHab ? "Check" : "Klaar";
+            fcb.disabled = !nextHab;
+            fcb.onclick = function() {
+              if (!nextHab) return;
+              nextHab.doneAt = new Date().toTimeString().slice(0, 5);
+              nextHab.streak = Number(nextHab.streak || 0) + 1;
+              saveState();
+            };
+          }
+          if (fja) fja.onclick = function() { state.selectedDate = todayStr; state.tab = "agenda"; saveState(); };
+          if (dock) {
+            dock.className = "mobile-dock";
+            var stabs = [["vandaag", "Vandaag"], ["agenda", "Agenda"], ["samen", "Samen"]];
+            dock.innerHTML = stabs.map(function(t) {
+              return '<button type="button" class="' + (state.tab === t[0] ? "active" : "") + '" data-dock="' + t[0] + '">' + t[1] + '</button>';
+            }).join("");
+          }
+        }
+        if (dock) {
+          dock.querySelectorAll("[data-dock]").forEach(function(b) {
+            b.onclick = function() { state.tab = b.dataset.dock; saveState(); };
+          });
+        }
+      }
+
+      (function bindQuickAdd() {
+        var inp = document.getElementById("quickAddInput");
+        var bChk = document.getElementById("quickAddCheck");
+        var bAg = document.getElementById("quickAddAg");
+        if (!inp || !bChk || !bAg) return;
+        bChk.onclick = function() {
+          var txt = inp.value.trim();
+          if (!txt) return;
+          if (state.mode === "family") {
+            var prof = activeFamilyProfile();
+            state.family.chores.push({ id: "c_" + Date.now(), title: txt, assignee: prof.name, cadence: "Dagelijks", kind: "Klusje", done: false, streak: 0 });
+            state.tab = "klusjes";
+          } else {
+            state.habits.push({ id: "h_" + Date.now(), title: txt, cadence: "Dagelijks", category: "Thuis", priority: "Normaal", doneAt: "", streak: 0 });
+            state.tab = "vandaag";
+          }
+          inp.value = "";
+          saveState();
+          showToast("Check toegevoegd");
+        };
+        bAg.onclick = function() {
+          var txt = inp.value.trim();
+          if (!txt) return;
+          var m = txt.match(/^(\d{1,2}:\d{2})\s+(.+)$/);
+          var tm = m ? (m[1].length === 4 ? "0" + m[1] : m[1]) : "10:00";
+          var title = m ? m[2] : txt;
+          var entry = {
+            id: "a_" + Date.now(), uid: "gedaan-" + Date.now() + "@local", sequence: 0,
+            date: state.selectedDate, time: tm, durationMin: 60, repeat: "none",
+            location: "", title: title, tag: "Eigen", source: "quick"
+          };
+          state.agenda.push(entry);
+          queueCalendarSync("create", entry);
+          state.tab = state.mode === "family" ? "ritten" : "agenda";
+          inp.value = "";
+          saveState();
+          showToast("Afspraak gepland om " + tm);
+        };
+      })();
 
       function applyTheme() {
         document.documentElement.style.setProperty("--accent", state.accent);
