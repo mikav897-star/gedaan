@@ -301,11 +301,19 @@
     </section>
 
     <section class="card drawer" id="proDrawer">
-      <div class="card-title">Gedaan? Pro (voorbeeld)</div>
-      <p class="muted" style="margin-top:5px;">Onbeperkte groepen, herhalende agenda-items, tijd-conflictcheck en back-up.</p>
+      <div class="between">
+        <div>
+          <div class="card-title">Gedaan? Pro</div>
+          <p class="muted" style="margin-top:4px;">Slimme conflictcheck, herhalende regels, sjablonen, weekdigest &amp; back-upbeheer.</p>
+        </div>
+        <span class="pill" id="proStatusBadge">Basis</span>
+      </div>
       <div class="row" style="margin-top:10px;">
         <button class="primary" id="btnTogglePro" type="button">Activeer test-Pro</button>
+        <button class="small" id="btnProBackupNow" type="button">Maak Pro-back-up</button>
+        <button class="small" id="btnProDigest" type="button">Kopieer weekdigest</button>
       </div>
+      <div id="proControlsBox" class="edit-box"></div>
     </section>
 
     <div class="sections-wrap" id="sectionsWrap"></div>
@@ -360,6 +368,17 @@
         cardStyle: "card-rounded",
         density: "normal",
         pro: false,
+        proFeatures: {
+          smartConflictCheck: true,
+          autoRecurring: true,
+          backupSchedule: "handmatig",
+          lastBackupAt: "",
+          digestEnabled: true,
+          customTemplates: [
+            { id: "tpl1", title: "Vaste avondroutine", cadence: "Dagelijks", category: "Thuis", priority: "Hoog" },
+            { id: "tpl2", title: "Weekafsluiting & facturen", cadence: "Wekelijks", category: "Werk", priority: "Normaal" }
+          ]
+        },
         members: ["Jij", "Sanne", "Bram", "Lisa"],
         activeMember: "Jij",
         selectedDate: todayStr,
@@ -447,6 +466,17 @@
             cardStyle: p.cardStyle || base.cardStyle,
             density: p.density || base.density,
             pro: !!p.pro,
+            proFeatures: Object.assign({
+              smartConflictCheck: true,
+              autoRecurring: true,
+              backupSchedule: "handmatig",
+              lastBackupAt: "",
+              digestEnabled: true,
+              customTemplates: [
+                { id: "tpl1", title: "Vaste avondroutine", cadence: "Dagelijks", category: "Thuis", priority: "Hoog" },
+                { id: "tpl2", title: "Weekafsluiting & facturen", cadence: "Wekelijks", category: "Werk", priority: "Normaal" }
+              ]
+            }, (p && p.proFeatures) || {}),
             members: members,
             activeMember: members.indexOf(p.activeMember) >= 0 ? p.activeMember : members[0],
             selectedDate: p.selectedDate || base.selectedDate,
@@ -799,6 +829,7 @@
             : "Geen openstaande sync-items.";
         }
         renderOrderControls();
+        renderProControls();
         updateKpis();
         updateDiag();
       }
@@ -1624,7 +1655,141 @@
           setTimeout(function() { location.replace(location.pathname + "?v=" + Date.now()); }, 350);
         });
       };
-      document.getElementById("btnTogglePro").onclick = function() { state.pro = !state.pro; showToast(state.pro ? "Test-Pro aan" : "Test-Pro uit"); saveState(); };
+      
+      function buildWeekDigestText() {
+        var openHabits = state.habits.filter(function(h) { return !h.doneAt; }).length;
+        var upcoming = [];
+        for (var i = 0; i < 7; i++) {
+          var ds = addDaysStr(todayStr, i);
+          var evs = getAgendaForDate(ds);
+          evs.forEach(function(e) { upcoming.push(ds + " " + e.time + " " + e.title); });
+        }
+        var conflicts = upcoming.length > 0 ? state.agenda.filter(function(ev) { return hasTimeOverlap(getAgendaForDate(ev.date), ev); }).length : 0;
+        return [
+          "Gedaan? Pro Weekdigest (" + todayStr + ")",
+          "• Open checks vandaag: " + openHabits + "/" + state.habits.length,
+          "• Afspraken komende 7 dagen: " + upcoming.length,
+          "• Gedetecteerde tijdconflicten: " + conflicts,
+          "• Open Samen-voorstellen: " + state.items.filter(function(it) { return !it.confirmed; }).length
+        ].join("\n");
+      }
+
+      function renderProControls() {
+        var box = document.getElementById("proControlsBox");
+        var badge = document.getElementById("proStatusBadge");
+        var btn = document.getElementById("btnTogglePro");
+        if (!box) return;
+        var pf = state.proFeatures || {};
+        var tpls = Array.isArray(pf.customTemplates) ? pf.customTemplates : [];
+
+        if (badge) badge.textContent = state.pro ? "Pro actief" : "Basis";
+        if (btn) btn.textContent = state.pro ? "Zet test-Pro uit" : "Activeer test-Pro";
+
+        var conflictItems = [];
+        for (var i = 0; i < state.agenda.length; i++) {
+          var ev = state.agenda[i];
+          var dayList = getAgendaForDate(ev.date);
+          if (hasTimeOverlap(dayList, ev)) {
+            conflictItems.push(ev.date + " " + ev.time + " — " + ev.title);
+          }
+        }
+        conflictItems = Array.from(new Set(conflictItems));
+
+        box.innerHTML =
+          '<div class="grid-form">' +
+          '<label class="row" style="justify-content:space-between;background:var(--surface-2);padding:9px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);">' +
+            '<span>Slimme conflictcheck</span>' +
+            '<input type="checkbox" id="pfConflict" ' + (pf.smartConflictCheck !== false ? "checked" : "") + ' />' +
+          '</label>' +
+          '<label class="row" style="justify-content:space-between;background:var(--surface-2);padding:9px 12px;border-radius:var(--radius-sm);border:1px solid var(--border);">' +
+            '<span>Herhalende regels actief</span>' +
+            '<input type="checkbox" id="pfRecurring" ' + (pf.autoRecurring !== false ? "checked" : "") + ' />' +
+          '</label>' +
+          '<select id="pfBackupSched">' +
+            '<option value="handmatig" ' + (pf.backupSchedule === "handmatig" ? "selected" : "") + '>Back-up: Handmatig</option>' +
+            '<option value="dagelijks" ' + (pf.backupSchedule === "dagelijks" ? "selected" : "") + '>Back-up: Dagelijks advies</option>' +
+            '<option value="wekelijks" ' + (pf.backupSchedule === "wekelijks" ? "selected" : "") + '>Back-up: Wekelijks advies</option>' +
+          '</select>' +
+          '<div class="muted" style="display:flex;align-items:center;">Laatste back-up: ' + escapeHtml(pf.lastBackupAt || "nog geen") + '</div>' +
+          '</div>' +
+          '<div class="edit-box">' +
+            '<div class="between"><strong>Conflictscanner</strong><span class="pill ' + (conflictItems.length ? "warn" : "") + '">' + conflictItems.length + ' gevonden</span></div>' +
+            '<div class="muted" style="margin-top:6px;">' + (conflictItems.length ? escapeHtml(conflictItems.join(" • ")) : "Geen overlappende agenda-tijden gevonden.") + '</div>' +
+          '</div>' +
+          '<div class="edit-box">' +
+            '<strong>Pro Check-sjablonen</strong>' +
+            '<div class="grid-form" style="margin-top:8px;">' +
+              '<input id="tplTitle" placeholder="Nieuw sjabloon (bijv. Bus/van check)" />' +
+              '<select id="tplCat"><option>Thuis</option><option>Gezond</option><option>Werk</option></select>' +
+              '<button type="button" class="small primary full" id="addProTpl">Sjabloon opslaan &amp; naar Vandaag</button>' +
+            '</div>' +
+            '<div style="margin-top:8px;">' +
+              tpls.map(function(t) {
+                return '<div class="order-row"><div><strong>' + escapeHtml(t.title) + '</strong> <span class="pill">' + escapeHtml(t.category) + '</span><div class="muted">' + escapeHtml(t.cadence) + ' • ' + escapeHtml(t.priority) + '</div></div>' +
+                  '<div class="row"><button type="button" class="small primary" data-use-tpl="' + escapeHtml(t.id) + '">Gebruik</button>' +
+                  '<button type="button" class="small danger" data-del-tpl="' + escapeHtml(t.id) + '">×</button></div></div>';
+              }).join("") +
+            '</div>' +
+          '</div>';
+
+        var cEl = box.querySelector("#pfConflict");
+        var rEl = box.querySelector("#pfRecurring");
+        var sEl = box.querySelector("#pfBackupSched");
+        if (cEl) cEl.onchange = function() { state.proFeatures.smartConflictCheck = cEl.checked; saveState(); };
+        if (rEl) rEl.onchange = function() { state.proFeatures.autoRecurring = rEl.checked; saveState(); };
+        if (sEl) sEl.onchange = function() { state.proFeatures.backupSchedule = sEl.value; saveState(); };
+
+        var addTpl = box.querySelector("#addProTpl");
+        if (addTpl) {
+          addTpl.onclick = function() {
+            var title = (box.querySelector("#tplTitle").value || "").trim();
+            if (!title) return;
+            var cat = box.querySelector("#tplCat").value || "Werk";
+            var tpl = { id: "tpl_" + Date.now(), title: title, cadence: "Dagelijks", category: cat, priority: "Normaal" };
+            state.proFeatures.customTemplates = tpls.concat([tpl]);
+            state.habits.push({ id: "h_" + Date.now(), title: title, cadence: "Dagelijks", category: cat, priority: "Normaal", doneAt: "", streak: 0 });
+            saveState();
+            showToast("Sjabloon toegevoegd aan Vandaag");
+          };
+        }
+        box.querySelectorAll("[data-use-tpl]").forEach(function(b) {
+          b.onclick = function() {
+            var t = tpls.find(function(x) { return x.id === b.dataset.useTpl; });
+            if (!t) return;
+            state.habits.push({ id: "h_" + Date.now(), title: t.title, cadence: t.cadence || "Dagelijks", category: t.category || "Thuis", priority: t.priority || "Normaal", doneAt: "", streak: 0 });
+            state.mode = "solo";
+            state.tab = "vandaag";
+            saveState();
+            showToast("Sjabloon geplaatst in Vandaag");
+          };
+        });
+        box.querySelectorAll("[data-del-tpl]").forEach(function(b) {
+          b.onclick = function() {
+            state.proFeatures.customTemplates = tpls.filter(function(x) { return x.id !== b.dataset.delTpl; });
+            saveState();
+          };
+        });
+      }
+
+      document.getElementById("btnTogglePro").onclick = function() {
+        state.pro = !state.pro;
+        showToast(state.pro ? "Test-Pro aan" : "Test-Pro uit");
+        saveState();
+      };
+      document.getElementById("btnProBackupNow").onclick = function() {
+        state.proFeatures.lastBackupAt = new Date().toLocaleString("nl-NL", { dateStyle: "short", timeStyle: "short" });
+        downloadBlob(JSON.stringify(state, null, 2), "application/json", "gedaan-pro-backup-" + todayStr + ".json");
+        saveState();
+        showToast("Pro-back-up opgeslagen");
+      };
+      document.getElementById("btnProDigest").onclick = function() {
+        var txt = buildWeekDigestText();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function() { showToast("Weekdigest gekopieerd"); });
+        } else {
+          showToast("Kopieer niet ondersteund");
+        }
+      };
 
       applyTheme();
       render();
