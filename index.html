@@ -77,15 +77,15 @@
         <div class="muted" id="subStatus">Lokaal opgeslagen • PWA klaar</div>
       </div>
       <div class="row">
-        <button id="btnStyle">Stijl</button>
-        <button id="btnPro">Pro</button>
+        <button id="btnStyle" type="button">Stijl</button>
+        <button id="btnPro" type="button">Pro</button>
       </div>
     </header>
 
     <section class="card drawer" id="styleDrawer">
-      <strong>Stijl & kleur</strong>
+      <strong>Stijl &amp; kleur</strong>
       <div class="row" style="margin-top:8px;">
-        <button id="btnTheme">Licht/Donker</button>
+        <button id="btnTheme" type="button">Licht/Donker</button>
         <select id="cardStyle">
           <option value="card-rounded">Afgerond</option>
           <option value="card-sharp">Strak</option>
@@ -97,16 +97,16 @@
 
     <section class="card drawer" id="proDrawer">
       <strong>Gedaan? Pro (voorbeeld)</strong>
-      <p class="muted" style="margin-top:4px;">Onbeperkte groepen & sportteams, slimme herinneringen, agenda-sync en back-up.</p>
+      <p class="muted" style="margin-top:4px;">Onbeperkte groepen &amp; sportteams, slimme herinneringen, agenda-sync en back-up.</p>
       <div class="row" style="margin-top:8px;">
-        <button class="primary" id="btnTogglePro">Activeer test-Pro</button>
+        <button class="primary" id="btnTogglePro" type="button">Activeer test-Pro</button>
       </div>
     </section>
 
     <nav class="tabs">
-      <button class="tab active" data-tab="vandaag">Vandaag</button>
-      <button class="tab" data-tab="agenda">Agenda</button>
-      <button class="tab" data-tab="samen">Samen</button>
+      <button class="tab active" type="button" data-tab="vandaag">Vandaag</button>
+      <button class="tab" type="button" data-tab="agenda">Agenda</button>
+      <button class="tab" type="button" data-tab="samen">Samen</button>
     </nav>
 
     <main id="view"></main>
@@ -117,6 +117,7 @@
     const STORAGE_KEY = "gedaan_pwa_v1";
     const ACCENTS = ["#22c55e", "#0ea5e9", "#6366f1", "#f97316", "#ec4899", "#64748b"];
     const MEMBERS = ["Jij", "Sanne", "Bram", "Lisa"];
+    const todayStr = new Date().toISOString().slice(0, 10);
 
     const defaultState = {
       tab: "vandaag",
@@ -126,19 +127,19 @@
       cardStyle: "card-rounded",
       pro: false,
       activeMember: "Jij",
-      selectedDate: new Date().toISOString().slice(0, 10),
+      selectedDate: todayStr,
       habits: [
         { id: "h1", title: "Deur op slot", cadence: "Dagelijks", doneAt: "08:12" },
         { id: "h2", title: "Vitamines gepakt", cadence: "Dagelijks", doneAt: "" },
         { id: "h3", title: "Planten water geven", cadence: "Elke 14 dagen", doneAt: "" }
       ],
       agenda: [
-        { id: "a1", date: new Date().toISOString().slice(0, 10), time: "18:30", title: "Etentje voorbereiden", tag: "Eigen" }
+        { id: "a1", date: todayStr, time: "18:30", title: "Etentje voorbereiden", tag: "Eigen" }
       ],
       items: [
         {
           id: "i1", kind: "proposal", group: "Familie", title: "Etentje bij De Boer",
-          date: new Date().toISOString().slice(0, 10), time: "19:00",
+          date: todayStr, time: "19:00",
           votes: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "yes" }, confirmed: false
         },
         {
@@ -151,25 +152,41 @@
         },
         {
           id: "i3", kind: "training", group: "Zaterdag 1", title: "Dinsdagtraining",
-          date: new Date().toISOString().slice(0, 10), gatherTime: "18:45", startTime: "19:30",
+          date: todayStr, gatherTime: "18:45", startTime: "19:30",
           location: "Veld 2", minAttendees: 3,
           attendance: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "yes" }, confirmed: false
         }
       ]
     };
 
+    function cloneDefault() {
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
     let state = loadState();
     function loadState() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        return raw ? { ...defaultState, ...JSON.parse(raw) } : structuredClone(defaultState);
-      } catch { return structuredClone(defaultState); }
+        if (!raw) return cloneDefault();
+        const parsed = JSON.parse(raw);
+        return {
+          ...cloneDefault(),
+          ...parsed,
+          habits: Array.isArray(parsed.habits) ? parsed.habits : cloneDefault().habits,
+          agenda: Array.isArray(parsed.agenda) ? parsed.agenda : cloneDefault().agenda,
+          items: Array.isArray(parsed.items) ? parsed.items : cloneDefault().items
+        };
+      } catch {
+        return cloneDefault();
+      }
     }
+
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
       applyTheme();
       render();
     }
+
     function showToast(msg) {
       const el = document.getElementById("toast");
       el.textContent = msg;
@@ -177,13 +194,16 @@
       clearTimeout(showToast._t);
       showToast._t = setTimeout(() => { el.style.display = "none"; }, 2200);
     }
+
     function applyTheme() {
       document.documentElement.style.setProperty("--accent", state.accent);
       document.body.classList.toggle("light", state.light);
       document.body.classList.remove("card-rounded", "card-sharp", "card-minimal");
       document.body.classList.add(state.cardStyle);
       document.getElementById("cardStyle").value = state.cardStyle;
-      document.getElementById("subStatus").textContent = state.pro ? "Pro actief • Lokaal opgeslagen" : "Gratis basis • Lokaal opgeslagen";
+      document.getElementById("subStatus").textContent = state.pro
+        ? "Pro actief • Lokaal opgeslagen"
+        : "Gratis basis • Lokaal opgeslagen";
     }
 
     function syncToAgenda(item, labelDate, labelTime, extraTag) {
@@ -203,9 +223,14 @@
 
     function whatsappText(item) {
       if (item.kind === "training") {
-        const yes = Object.entries(item.attendance).filter(([,v]) => v === "yes").map(([k]) => k);
-        const no = Object.entries(item.attendance).filter(([,v]) => v === "no").map(([k]) => k);
-        return `${item.title} (${item.group}) - ${item.date}\nVerzamelen: ${item.gatherTime} | Start: ${item.startTime} | ${item.location}\nAanwezig (${yes.length}): ${yes.join(", ") || "-"}\nAfwezig (${no.length}): ${no.join(", ") || "-"}`;
+        const yes = Object.entries(item.attendance).filter(([, v]) => v === "yes").map(([k]) => k);
+        const no = Object.entries(item.attendance).filter(([, v]) => v === "no").map(([k]) => k);
+        return [
+          `${item.title} (${item.group}) - ${item.date}`,
+          `Verzamelen: ${item.gatherTime} | Start: ${item.startTime} | ${item.location}`,
+          `Aanwezig (${yes.length}): ${yes.join(", ") || "-"}`,
+          `Afwezig (${no.length}): ${no.join(", ") || "-"}`
+        ].join("\n");
       }
       if (item.kind === "poll") {
         const lines = item.options.map(o => `- ${o.label}: ${o.votes.length} stemmen`).join("\n");
@@ -230,7 +255,7 @@
         <div class="card">
           <div class="row" style="justify-content:space-between;">
             <strong>${doneCount} van ${state.habits.length} klaar</strong>
-            <button id="toggleOpen">${state.onlyOpen ? "Toon alles" : "Alleen open"}</button>
+            <button id="toggleOpen" type="button">${state.onlyOpen ? "Toon alles" : "Alleen open"}</button>
           </div>
           <div class="bar"><div style="width:${pct}%"></div></div>
           ${list.map(h => `
@@ -239,7 +264,7 @@
                 <div><strong>${h.title}</strong></div>
                 <div class="muted">${h.cadence}</div>
               </div>
-              <button class="${h.doneAt ? "active" : "primary"}" data-habit="${h.id}">
+              <button type="button" class="${h.doneAt ? "active" : "primary"}" data-habit="${h.id}">
                 ${h.doneAt ? "Gedaan " + h.doneAt : "Check"}
               </button>
             </div>
@@ -255,7 +280,7 @@
               <option>Elke 14 dagen</option>
               <option>Maandelijks</option>
             </select>
-            <button class="primary full" id="addHabit">Toevoegen</button>
+            <button class="primary full" id="addHabit" type="button">Toevoegen</button>
           </div>
         </div>
       `;
@@ -297,7 +322,7 @@
           <div class="grid-form">
             <input type="time" id="agTime" value="10:00" />
             <input id="agTitle" placeholder="Titel afspraak" />
-            <button class="primary full" id="addAg">Opslaan in agenda</button>
+            <button class="primary full" id="addAg" type="button">Opslaan in agenda</button>
           </div>
         </div>
       `;
@@ -331,9 +356,9 @@
                 <div class="muted" style="margin:4px 0 8px;">${item.date} • Verzamelen ${item.gatherTime} • Start ${item.startTime} • ${item.location}</div>
                 <div class="muted">Aanwezig: ${yesCount} (min. ${item.minAttendees}) ${conflicts ? "• Conflict op agenda" : ""}</div>
                 <div class="row" style="margin-top:8px;">
-                  ${["yes", "maybe", "no"].map(st => `<button class="${item.attendance[state.activeMember] === st ? "active" : ""}" data-att="${item.id}:${st}">${st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig"}</button>`).join("")}
-                  <button data-wa="${item.id}">Kopieer WhatsApp</button>
-                  <button class="primary" data-conf-tr="${item.id}">${item.confirmed ? "Bijgewerkt" : "In agenda"}</button>
+                  ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.attendance[state.activeMember] === st ? "active" : ""}" data-att="${item.id}:${st}">${st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig"}</button>`).join("")}
+                  <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
+                  <button type="button" class="primary" data-conf-tr="${item.id}">${item.confirmed ? "Bijgewerkt" : "In agenda"}</button>
                 </div>
               </div>
             `;
@@ -349,12 +374,12 @@
                 ${item.options.map(o => `
                   <div class="check-item">
                     <span>${o.label} ${o.id === best.id ? '<span class="pill">Beste optie</span>' : ""}</span>
-                    <button class="${o.votes.includes(state.activeMember) ? "active" : ""}" data-poll="${item.id}:${o.id}">Stem (${o.votes.length})</button>
+                    <button type="button" class="${o.votes.includes(state.activeMember) ? "active" : ""}" data-poll="${item.id}:${o.id}">Stem (${o.votes.length})</button>
                   </div>
                 `).join("")}
                 <div class="row" style="margin-top:8px;">
-                  <button data-wa="${item.id}">Kopieer WhatsApp</button>
-                  <button class="primary" data-conf-poll="${item.id}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
+                  <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
+                  <button type="button" class="primary" data-conf-poll="${item.id}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
                 </div>
               </div>
             `;
@@ -367,9 +392,9 @@
               </div>
               <div class="muted" style="margin:4px 0 8px;">${item.date} om ${item.time} ${conflicts ? "• Conflict op agenda" : ""}</div>
               <div class="row">
-                ${["yes", "maybe", "no"].map(st => `<button class="${item.votes[state.activeMember] === st ? "active" : ""}" data-prop="${item.id}:${st}">${st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet"}</button>`).join("")}
-                <button data-wa="${item.id}">Kopieer WhatsApp</button>
-                <button class="primary" data-conf-prop="${item.id}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
+                ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.votes[state.activeMember] === st ? "active" : ""}" data-prop="${item.id}:${st}">${st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet"}</button>`).join("")}
+                <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
+                <button type="button" class="primary" data-conf-prop="${item.id}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
               </div>
             </div>
           `;
@@ -418,17 +443,20 @@
       });
       view.querySelectorAll("[data-wa]").forEach(b => b.onclick = async () => {
         const it = state.items.find(x => x.id === b.dataset.wa);
-        const txt = whatsappText(it).replace(/\n/g, "
-");
-        try { await navigator.clipboard.writeText(txt); showToast("WhatsApp-tekst gekopieerd"); }
-        catch { showToast("Kopieer niet ondersteund op dit adres"); }
+        const txt = whatsappText(it);
+        try {
+          await navigator.clipboard.writeText(txt);
+          showToast("WhatsApp-tekst gekopieerd");
+        } catch {
+          showToast("Kopieer niet ondersteund op dit adres");
+        }
       });
     }
 
-    // Swatches & drawers
     const sw = document.getElementById("swatches");
     ACCENTS.forEach(hex => {
       const d = document.createElement("button");
+      d.type = "button";
       d.className = "swatch";
       d.style.background = hex;
       d.onclick = () => { state.accent = hex; saveState(); };
