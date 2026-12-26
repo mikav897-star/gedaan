@@ -1,4 +1,4 @@
-const CACHE_NAME = "gedaan-shell-v13";
+const CACHE_NAME = "Gedaan? — v5";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
