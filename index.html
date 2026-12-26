@@ -36,13 +36,13 @@
     body.density-compact { --pad: 10px; --gap: 7px; }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       background: var(--bg);
       color: var(--text);
       padding: calc(16px + env(safe-area-inset-top)) 14px calc(36px + env(safe-area-inset-bottom));
     }
     .app { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; flex-wrap: wrap; }
     h1 { font-size: 1.35rem; letter-spacing: -0.02em; }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     button, input, select {
@@ -117,8 +117,8 @@
         <div class="muted" id="subStatus">Lokaal opgeslagen • PWA klaar</div>
       </div>
       <div class="row">
-        <button id="btnStyle" type="button">Stijl &amp; Indeling</button>
-        <button id="btnSync" type="button">Agenda-sync</button>
+        <button id="btnStyle" type="button">Stijl</button>
+        <button id="btnSync" type="button">Sync</button>
         <button id="btnPro" type="button">Pro</button>
       </div>
     </header>
@@ -148,7 +148,7 @@
 
     <section class="card drawer" id="syncDrawer" style="margin-bottom:0;">
       <strong>Telefoonagenda ↔ Gedaan?</strong>
-      <p class="muted" style="margin-top:4px;">Importeer .ics-bestanden vanuit je telefoonagenda en exporteer/update .ics-afspraken (met verhoogde SEQUENCE).</p>
+      <p class="muted" style="margin-top:4px;">Importeer .ics-bestanden en deel/exporteer updates met verhoogde SEQUENCE.</p>
       <div class="grid-form">
         <select id="syncMode">
           <option value="ics">Modus: .ics bestand (lokaal)</option>
@@ -229,7 +229,10 @@
       ]
     };
 
-    function cloneDefault() { return JSON.parse(JSON.stringify(defaultState)); }
+    function cloneDefault() {
+      return JSON.parse(JSON.stringify(defaultState));
+    }
+
     let state = loadState();
 
     function loadState() {
@@ -267,13 +270,25 @@
       showToast._t = setTimeout(() => { el.style.display = "none"; }, 2400);
     }
 
+    function escapeHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     function escapeIcs(str) {
-      return String(str || "").replace(/\/g, "\\").replace(/;/g, "\;").replace(/,/g, "\,").replace(/
-/g, "\n");
+      return String(str || "")
+        .split("\\").join("\\\\")
+        .split(";").join("\\;")
+        .split(",").join("\\,")
+        .split("\r\n").join("\\n")
+        .split("\n").join("\\n");
     }
 
     function buildIcsEvent(ev) {
-      const dClean = (ev.date || todayStr).replace(/-/g, "");
+      const dClean = (ev.date || todayStr).split("-").join("");
       const tParts = (ev.time || "19:00").split(":");
       const hh = String(tParts[0] || "19").padStart(2, "0");
       const mm = String(tParts[1] || "00").padStart(2, "0");
@@ -297,20 +312,30 @@
       ];
       if (ev.location) lines.push(`LOCATION:${escapeIcs(ev.location)}`);
       lines.push("END:VEVENT", "END:VCALENDAR");
-      return lines.join("
-");
+      return lines.join("\r\n");
     }
 
-    function downloadIcs(ev) {
-      const blob = new Blob([buildIcsEvent(ev)], { type: "text/calendar;charset=utf-8" });
+    async function shareOrDownloadIcs(ev) {
+      const icsText = buildIcsEvent(ev);
+      const fileName = `${(ev.title || "afspraak").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "afspraak"}.ics`;
+      try {
+        if (navigator.share && typeof File !== "undefined") {
+          const file = new File([icsText], fileName, { type: "text/calendar" });
+          if (!navigator.canShare || navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: ev.title || "Afspraak" });
+            return;
+          }
+        }
+      } catch {}
+      const blob = new Blob([icsText], { type: "text/calendar;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `${(ev.title || "afspraak").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.ics`;
+      a.download = fileName;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
     }
 
     function queueCalendarSync(action, entry) {
@@ -326,22 +351,28 @@
     }
 
     function parseIcsText(icsText) {
-      const unfolded = icsText.replace(/
-?
-[ 	]/g, "");
-      const blocks = unfolded.split(/BEGIN:VEVENT/i).slice(1);
+      const normalized = String(icsText || "").split("\r\n").join("\n").replace(/\n[ \t]/g, "");
+      const blocks = normalized.split(/BEGIN:VEVENT/i).slice(1);
       const parsed = [];
-      for (const block of blocks) {
+      for (let idx = 0; idx < blocks.length; idx++) {
+        const block = blocks[idx];
         const endIdx = block.search(/END:VEVENT/i);
         const body = endIdx >= 0 ? block.slice(0, endIdx) : block;
-        const getField = (name) => {
-          const m = body.match(new RegExp(`^${name}(?:;[^:\r\n]+)?:([^\r\n]*)`, "im"));
-          return m ? m[1].trim().replace(/\n/g, " ").replace(/\,/g, ",").replace(/\;/g, ";") : "";
+        const lines = body.split("\n");
+        const field = (prefix) => {
+          const line = lines.find(l => l.toUpperCase().indexOf(prefix.toUpperCase()) === 0);
+          if (!line) return "";
+          const colon = line.indexOf(":");
+          if (colon < 0) return "";
+          return line.slice(colon + 1).trim()
+            .split("\\n").join(" ")
+            .split("\\,").join(",")
+            .split("\\;").join(";");
         };
-        const summary = getField("SUMMARY");
-        const dtstart = getField("DTSTART");
-        const uid = getField("UID") || `ics-${Date.now()}-${parsed.length}`;
-        const location = getField("LOCATION");
+        const summary = field("SUMMARY");
+        const dtstart = field("DTSTART");
+        const uid = field("UID") || `ics-${Date.now()}-${idx}`;
+        const location = field("LOCATION");
         const dm = dtstart.match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
         if (!dm) continue;
         const date = `${dm[1]}-${dm[2]}-${dm[3]}`;
@@ -394,7 +425,7 @@
       if (wu) wu.value = state.syncConfig.webhookUrl;
       if (sub) {
         const qCount = state.pendingCalendarSync.length;
-        sub.textContent = (state.pro ? "Pro actief" : "Gratis basis") + (qCount ? ` • ${qCount} in sync-wachtrij` : " • Lokaal opgeslagen");
+        sub.textContent = (state.pro ? "Pro actief" : "Gratis basis") + (qCount ? ` • ${qCount} in wachtrij` : " • Lokaal");
       }
       if (qs) {
         qs.textContent = state.pendingCalendarSync.length
@@ -410,7 +441,7 @@
       const labels = { calendar: "Maandoverzicht", main: "Tabs (Vandaag / Agenda / Samen)" };
       list.innerHTML = state.sectionOrder.map((key, idx) => `
         <div class="order-row">
-          <span>${labels[key] || key}</span>
+          <span>${escapeHtml(labels[key] || key)}</span>
           <div class="row">
             <button type="button" class="small" data-move="${idx}:-1" ${idx === 0 ? "disabled" : ""}>▲</button>
             <button type="button" class="small" data-move="${idx}:1" ${idx === state.sectionOrder.length - 1 ? "disabled" : ""}>▼</button>
@@ -464,13 +495,13 @@
             <button type="button" class="small" id="calPrev">‹</button>
             <button type="button" class="small" id="calToday">Vandaag</button>
             <button type="button" class="small" id="calNext">›</button>
-            <button type="button" class="small" id="calToggle">${state.calCollapsed ? "Uitklappen" : "Inklappen"}</button>
+            <button type="button" class="small" id="calToggle">${state.calCollapsed ? "Uit" : "In"}</button>
           </div>
         </div>
-        ${state.calCollapsed ? `<div class="muted">Geselecteerd: ${state.selectedDate} (${dayAgenda.length} afspraken)</div>` : `
+        ${state.calCollapsed ? `<div class="muted">Geselecteerd: ${escapeHtml(state.selectedDate)} (${dayAgenda.length} afspraken)</div>` : `
           <div class="cal-grid">${cells}</div>
           <div class="muted" style="margin-top:8px;">
-            <strong>${state.selectedDate}:</strong> ${dayAgenda.length ? dayAgenda.map(e => `${e.time} ${e.title}`).join(" • ") : "Geen afspraken"}
+            <strong>${escapeHtml(state.selectedDate)}:</strong> ${dayAgenda.length ? dayAgenda.map(e => `${escapeHtml(e.time)} ${escapeHtml(e.title)}`).join(" • ") : "Geen afspraken"}
           </div>
         `}
       `;
@@ -528,13 +559,10 @@
           `Verzamelen: ${item.gatherTime} | Start: ${item.startTime} | ${item.location}`,
           `Aanwezig (${yes.length}): ${yes.join(", ") || "-"}`,
           `Afwezig (${no.length}): ${no.join(", ") || "-"}`
-        ].join("
-");
+        ].join("\n");
       }
       if (item.kind === "poll") {
-        return `${item.title} (${item.group})
-` + item.options.map(o => `- ${o.label}: ${o.votes.length} stemmen`).join("
-");
+        return `${item.title} (${item.group})\n` + item.options.map(o => `- ${o.label}: ${o.votes.length} stemmen`).join("\n");
       }
       return `${item.title} (${item.group}) op ${item.date} om ${item.time}`;
     }
@@ -582,8 +610,8 @@
           <div class="bar"><div style="width:${pct}%"></div></div>
           ${list.map(h => `
             <div class="check-item">
-              <div><div><strong>${h.title}</strong></div><div class="muted">${h.cadence}</div></div>
-              <button type="button" class="${h.doneAt ? "active" : "primary"}" data-habit="${h.id}">${h.doneAt ? "Gedaan " + h.doneAt : "Check"}</button>
+              <div><div><strong>${escapeHtml(h.title)}</strong></div><div class="muted">${escapeHtml(h.cadence)}</div></div>
+              <button type="button" class="${h.doneAt ? "active" : "primary"}" data-habit="${escapeHtml(h.id)}">${h.doneAt ? "Gedaan " + escapeHtml(h.doneAt) : "Check"}</button>
             </div>
           `).join("") || `<div class="muted">Alles is vandaag al afgevinkt.</div>`}
         </div>
@@ -602,6 +630,7 @@
       view.querySelectorAll("[data-habit]").forEach(btn => {
         btn.onclick = () => {
           const h = state.habits.find(x => x.id === btn.dataset.habit);
+          if (!h) return;
           h.doneAt = h.doneAt ? "" : new Date().toTimeString().slice(0, 5);
           saveState();
         };
@@ -619,11 +648,11 @@
       view.innerHTML = `
         <div class="card">
           <div class="row" style="justify-content:space-between;">
-            <strong>Dagplanner (${state.selectedDate})</strong>
+            <strong>Dagplanner (${escapeHtml(state.selectedDate)})</strong>
             <div class="row">
-              <input type="date" id="agendaDate" value="${state.selectedDate}" />
+              <input type="date" id="agendaDate" value="${escapeHtml(state.selectedDate)}" />
               <label class="row small" style="border:1px solid var(--border);border-radius:10px;padding:6px 10px;cursor:pointer;">
-                Importeer .ics
+                Import .ics
                 <input type="file" id="icsInput" accept=".ics,text/calendar" style="display:none;" />
               </label>
             </div>
@@ -634,20 +663,20 @@
               return `
                 <div class="agenda-item">
                   <div style="flex:1;min-width:190px;">
-                    <div><strong>${e.time}</strong> • ${e.title} <span class="pill">${e.tag}</span></div>
-                    <div class="muted">${e.location ? e.location + " • " : ""}seq ${e.sequence || 0}</div>
+                    <div><strong>${escapeHtml(e.time)}</strong> • ${escapeHtml(e.title)} <span class="pill">${escapeHtml(e.tag)}</span></div>
+                    <div class="muted">${e.location ? escapeHtml(e.location) + " • " : ""}seq ${Number(e.sequence || 0)}</div>
                   </div>
                   <div class="row">
-                    <button type="button" class="small" data-edit-ag="${e.id}">Bewerk</button>
-                    <button type="button" class="small" data-ics-ag="${e.id}">.ics</button>
+                    <button type="button" class="small" data-edit-ag="${escapeHtml(e.id)}">Bewerk</button>
+                    <button type="button" class="small" data-ics-ag="${escapeHtml(e.id)}">.ics</button>
                   </div>
                   ${isEditing ? `
                     <div class="edit-box full">
                       <div class="grid-form">
-                        <input id="edTitle" value="${e.title.replace(/"/g, "&quot;")}" />
-                        <input type="date" id="edDate" value="${e.date}" />
-                        <input type="time" id="edTime" value="${e.time}" />
-                        <input id="edLoc" value="${(e.location || "").replace(/"/g, "&quot;")}" placeholder="Locatie" />
+                        <input id="edTitle" value="${escapeHtml(e.title)}" />
+                        <input type="date" id="edDate" value="${escapeHtml(e.date)}" />
+                        <input type="time" id="edTime" value="${escapeHtml(e.time)}" />
+                        <input id="edLoc" value="${escapeHtml(e.location || "")}" placeholder="Locatie" />
                         <button type="button" class="primary" id="saveEditAg">Opslaan + .ics</button>
                         <button type="button" id="cancelEditAg">Annuleren</button>
                       </div>
@@ -664,7 +693,7 @@
             <input type="time" id="agTime" value="10:00" />
             <input id="agTitle" placeholder="Titel afspraak" />
             <input id="agLoc" class="full" placeholder="Locatie (optioneel)" />
-            <button class="primary full" id="addAg" type="button">Opslaan + .ics klaarzetten</button>
+            <button class="primary full" id="addAg" type="button">Opslaan + .ics</button>
           </div>
         </div>
       `;
@@ -675,10 +704,10 @@
         if (!file) return;
         const text = await file.text();
         const res = importIcsEvents(text);
-        showToast(`.ics verwerkt: ${res.added} nieuw van ${res.total}`);
+        showToast(`.ics: ${res.added} nieuw van ${res.total}`);
         saveState();
       };
-      view.querySelector("#addAg").onclick = () => {
+      view.querySelector("#addAg").onclick = async () => {
         const title = view.querySelector("#agTitle").value.trim();
         if (!title) return;
         const entry = {
@@ -694,16 +723,16 @@
         };
         state.agenda.push(entry);
         queueCalendarSync("create", entry);
-        downloadIcs(entry);
-        showToast("Opgeslagen & .ics gedownload");
         saveState();
+        await shareOrDownloadIcs(entry);
+        showToast("Opgeslagen & .ics klaar");
       };
       view.querySelectorAll("[data-ics-ag]").forEach(b => {
-        b.onclick = () => {
+        b.onclick = async () => {
           const ev = state.agenda.find(x => x.id === b.dataset.icsAg);
           if (!ev) return;
-          downloadIcs(ev);
-          showToast(".ics gedownload voor telefoonagenda");
+          await shareOrDownloadIcs(ev);
+          showToast(".ics klaar voor agenda");
         };
       });
       view.querySelectorAll("[data-edit-ag]").forEach(b => {
@@ -714,7 +743,7 @@
       });
       const saveBtn = view.querySelector("#saveEditAg");
       if (saveBtn) {
-        saveBtn.onclick = () => {
+        saveBtn.onclick = async () => {
           const ev = state.agenda.find(x => x.id === state.editingAgendaId);
           if (!ev) return;
           ev.title = view.querySelector("#edTitle").value.trim() || ev.title;
@@ -725,9 +754,9 @@
           state.selectedDate = ev.date;
           state.editingAgendaId = null;
           queueCalendarSync("update", ev);
-          downloadIcs(ev);
-          showToast("Bijgewerkt (SEQUENCE +1) & .ics klaar");
           saveState();
+          await shareOrDownloadIcs(ev);
+          showToast("Bijgewerkt (seq +1)");
         };
       }
       const cancelBtn = view.querySelector("#cancelEditAg");
@@ -741,7 +770,7 @@
         <div class="card">
           <div class="row" style="justify-content:space-between;">
             <strong>Actief lid</strong>
-            <select id="memberSel">${MEMBERS.map(m => `<option ${m === state.activeMember ? "selected" : ""}>${m}</option>`).join("")}</select>
+            <select id="memberSel">${MEMBERS.map(m => `<option ${m === state.activeMember ? "selected" : ""}>${escapeHtml(m)}</option>`).join("")}</select>
           </div>
         </div>
         ${state.items.map(item => {
@@ -753,18 +782,18 @@
             return `
               <div class="card">
                 <div class="row" style="justify-content:space-between;">
-                  <strong>${item.title}</strong>
-                  <span class="pill">${item.group} • Training</span>
+                  <strong>${escapeHtml(item.title)}</strong>
+                  <span class="pill">${escapeHtml(item.group)} • Training</span>
                 </div>
-                <div class="muted" style="margin:4px 0 8px;">${item.date} • Verzamelen ${item.gatherTime} • Start ${item.startTime} • ${item.location}</div>
+                <div class="muted" style="margin:4px 0 8px;">${escapeHtml(item.date)} • Verzamelen ${escapeHtml(item.gatherTime)} • Start ${escapeHtml(item.startTime)} • ${escapeHtml(item.location)}</div>
                 <div class="row" style="margin-bottom:6px;">
                   <span class="muted">Aanwezig: ${yesCount} (min. ${item.minAttendees})</span>
                   ${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}
                 </div>
                 <div class="row" style="margin-top:8px;">
-                  ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.attendance[state.activeMember] === st ? "active" : ""}" data-att="${item.id}:${st}">${st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig"}</button>`).join("")}
-                  <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
-                  <button type="button" class="primary" data-conf-tr="${item.id}">${item.confirmed ? "Bijgewerkt + .ics" : "In agenda"}</button>
+                  ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.attendance[state.activeMember] === st ? "active" : ""}" data-att="${escapeHtml(item.id)}:${st}">${st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig"}</button>`).join("")}
+                  <button type="button" data-wa="${escapeHtml(item.id)}">WhatsApp</button>
+                  <button type="button" class="primary" data-conf-tr="${escapeHtml(item.id)}">${item.confirmed ? "Bijgewerkt + .ics" : "In agenda"}</button>
                 </div>
               </div>`;
           }
@@ -773,35 +802,35 @@
             return `
               <div class="card">
                 <div class="row" style="justify-content:space-between;">
-                  <strong>${item.title}</strong>
-                  <span class="pill">${item.group} • Poll</span>
+                  <strong>${escapeHtml(item.title)}</strong>
+                  <span class="pill">${escapeHtml(item.group)} • Poll</span>
                 </div>
                 ${item.options.map(o => `
                   <div class="check-item">
-                    <span>${o.label} ${o.id === best.id ? '<span class="pill">Beste optie</span>' : ""}</span>
-                    <button type="button" class="${o.votes.includes(state.activeMember) ? "active" : ""}" data-poll="${item.id}:${o.id}">Stem (${o.votes.length})</button>
+                    <span>${escapeHtml(o.label)} ${o.id === best.id ? '<span class="pill">Beste optie</span>' : ""}</span>
+                    <button type="button" class="${o.votes.includes(state.activeMember) ? "active" : ""}" data-poll="${escapeHtml(item.id)}:${escapeHtml(o.id)}">Stem (${o.votes.length})</button>
                   </div>
                 `).join("")}
                 <div class="row" style="margin-top:8px;">
-                  <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
-                  <button type="button" class="primary" data-conf-poll="${item.id}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
+                  <button type="button" data-wa="${escapeHtml(item.id)}">WhatsApp</button>
+                  <button type="button" class="primary" data-conf-poll="${escapeHtml(item.id)}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
                 </div>
               </div>`;
           }
           return `
             <div class="card">
               <div class="row" style="justify-content:space-between;">
-                <strong>${item.title}</strong>
-                <span class="pill">${item.group} • 1 datum</span>
+                <strong>${escapeHtml(item.title)}</strong>
+                <span class="pill">${escapeHtml(item.group)} • 1 datum</span>
               </div>
               <div class="row" style="margin:4px 0 8px;">
-                <span class="muted">${item.date} om ${item.time}</span>
+                <span class="muted">${escapeHtml(item.date)} om ${escapeHtml(item.time)}</span>
                 ${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}
               </div>
               <div class="row">
-                ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.votes[state.activeMember] === st ? "active" : ""}" data-prop="${item.id}:${st}">${st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet"}</button>`).join("")}
-                <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
-                <button type="button" class="primary" data-conf-prop="${item.id}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
+                ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.votes[state.activeMember] === st ? "active" : ""}" data-prop="${escapeHtml(item.id)}:${st}">${st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet"}</button>`).join("")}
+                <button type="button" data-wa="${escapeHtml(item.id)}">WhatsApp</button>
+                <button type="button" class="primary" data-conf-prop="${escapeHtml(item.id)}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
               </div>
             </div>`;
         }).join("")}
@@ -809,50 +838,56 @@
       view.querySelector("#memberSel").onchange = e => { state.activeMember = e.target.value; saveState(); };
       view.querySelectorAll("[data-prop]").forEach(b => b.onclick = () => {
         const [id, st] = b.dataset.prop.split(":");
-        state.items.find(x => x.id === id).votes[state.activeMember] = st;
-        saveState();
+        const it = state.items.find(x => x.id === id);
+        if (it) { it.votes[state.activeMember] = st; saveState(); }
       });
       view.querySelectorAll("[data-att]").forEach(b => b.onclick = () => {
         const [id, st] = b.dataset.att.split(":");
-        state.items.find(x => x.id === id).attendance[state.activeMember] = st;
-        saveState();
+        const it = state.items.find(x => x.id === id);
+        if (it) { it.attendance[state.activeMember] = st; saveState(); }
       });
       view.querySelectorAll("[data-poll]").forEach(b => b.onclick = () => {
         const [id, oid] = b.dataset.poll.split(":");
-        const opt = state.items.find(x => x.id === id).options.find(o => o.id === oid);
+        const it = state.items.find(x => x.id === id);
+        const opt = it && it.options.find(o => o.id === oid);
+        if (!opt) return;
         if (opt.votes.includes(state.activeMember)) opt.votes = opt.votes.filter(x => x !== state.activeMember);
         else opt.votes.push(state.activeMember);
         saveState();
       });
-      view.querySelectorAll("[data-conf-prop]").forEach(b => b.onclick = () => {
+      view.querySelectorAll("[data-conf-prop]").forEach(b => b.onclick = async () => {
         const it = state.items.find(x => x.id === b.dataset.confProp);
+        if (!it) return;
         const ev = syncToAgenda(it, it.date, it.time, "Samen • " + it.group, it.location);
-        downloadIcs(ev);
-        showToast("In Agenda & .ics klaar");
         saveState();
+        await shareOrDownloadIcs(ev);
+        showToast("In Agenda & .ics klaar");
       });
-      view.querySelectorAll("[data-conf-poll]").forEach(b => b.onclick = () => {
+      view.querySelectorAll("[data-conf-poll]").forEach(b => b.onclick = async () => {
         const it = state.items.find(x => x.id === b.dataset.confPoll);
+        if (!it) return;
         const best = [...it.options].sort((a, b2) => b2.votes.length - a.votes.length)[0];
         const ev = syncToAgenda(it, best.date || state.selectedDate, "13:00", "Poll • " + best.label, "");
-        downloadIcs(ev);
+        saveState();
+        await shareOrDownloadIcs(ev);
         showToast("Beste optie in Agenda & .ics klaar");
-        saveState();
       });
-      view.querySelectorAll("[data-conf-tr]").forEach(b => b.onclick = () => {
+      view.querySelectorAll("[data-conf-tr]").forEach(b => b.onclick = async () => {
         const it = state.items.find(x => x.id === b.dataset.confTr);
+        if (!it) return;
         const ev = syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group, it.location);
-        downloadIcs(ev);
-        showToast("Training in Agenda & .ics klaar");
         saveState();
+        await shareOrDownloadIcs(ev);
+        showToast("Training in Agenda & .ics klaar");
       });
       view.querySelectorAll("[data-wa]").forEach(b => b.onclick = async () => {
         const it = state.items.find(x => x.id === b.dataset.wa);
+        if (!it) return;
         try {
           await navigator.clipboard.writeText(whatsappText(it));
           showToast("WhatsApp-tekst gekopieerd");
         } catch {
-          showToast("Kopieer niet ondersteund op dit adres");
+          showToast("Kopieer niet ondersteund");
         }
       });
     }
@@ -898,7 +933,7 @@
           state.pendingCalendarSync = [];
           showToast("Webhook gesynchroniseerd");
         } catch {
-          showToast("Webhook mislukt; items blijven in wachtrij");
+          showToast("Webhook mislukt; blijft in wachtrij");
         }
       } else {
         state.pendingCalendarSync = state.pendingCalendarSync.map(q => ({ ...q, status: "ics klaar" }));
