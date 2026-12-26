@@ -1,4 +1,4 @@
-const CACHE_NAME = "gedaan-pwa-v11";
+const CACHE_NAME = "gedaan-v5-pro-fix-v4.html";
 const ASSETS = ["./", "./index.html", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
