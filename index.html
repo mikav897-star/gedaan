@@ -307,6 +307,32 @@
       margin-top: 10px;
     }
     .mobile-dock { display: none; }
+    .home-custom-card {
+      background: var(--surface); border: 1px solid var(--border-strong);
+      border-radius: var(--radius); padding: var(--pad); box-shadow: var(--shadow);
+    }
+    .widget-chip-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px; margin-top: 10px;
+    }
+    .widget-toggle {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 9px 12px; border-radius: var(--radius-sm);
+      background: var(--surface-2); border: 1px solid var(--border);
+      cursor: pointer; font-size: 0.86rem; font-weight: 650;
+    }
+    .widget-toggle input { width: auto; accent-color: var(--accent); cursor: pointer; }
+    .home-grid {
+      display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--gap); margin-top: var(--gap);
+    }
+    .home-card { transition: transform 0.14s ease, border-color 0.14s ease, opacity 0.14s ease; }
+    .home-card.wide { grid-column: 1 / -1; }
+    .home-card.dragging { opacity: 0.55; transform: scale(0.985); }
+    .home-card.drag-over { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+    .home-order-list { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+    .drag-handle { cursor: grab; color: var(--muted); user-select: none; padding: 0 4px; font-weight: 800; }
+    @media (max-width: 760px) { .home-grid { grid-template-columns: 1fr; } }
 
     @media (max-width: 860px) {
       .command-grid { grid-template-columns: 1fr; }
@@ -358,6 +384,7 @@
         </div>
       </div>
       <div class="row">
+        <button id="btnHomeCustomize" type="button" class="ghost">Home invullen</button>
         <button id="btnStyle" type="button" class="ghost">Stijl</button>
         <button id="btnSync" type="button" class="ghost">Sync</button>
         <button id="btnPro" type="button" class="ghost">Pro</button>
@@ -405,6 +432,20 @@
       <input id="quickAddInput" placeholder="Snel toevoegen: check of afspraak (bijv. 14:00 Tandarts)..." />
       <button type="button" class="small primary" id="quickAddCheck">+ Check</button>
       <button type="button" class="small" id="quickAddAg">+ Agenda</button>
+    </section>
+
+        <section class="card drawer" id="homeDrawer">
+      <div class="between">
+        <div>
+          <div class="card-title">Eigen homepage invullen</div>
+          <p class="muted" style="margin-top:3px;">Kies welke onderdelen je op je Home-overzicht wilt zien.</p>
+        </div>
+        <div class="row">
+          <button type="button" class="small" id="homePresetMinimal">Rustig</button>
+          <button type="button" class="small" id="homePresetAll">Alles aan</button>
+        </div>
+      </div>
+      <div class="widget-chip-grid" id="homeWidgetToggles"></div>
     </section>
 
     <section class="card drawer" id="styleDrawer">
@@ -548,6 +589,18 @@
         calMonth: new Date().getMonth(),
         calCollapsed: true,
         sectionOrder: ["calendar", "main"],
+        homeWidgets: {
+          kpis: true,
+          focus: true,
+          quickAdd: true,
+          calendar: true,
+          checks: true,
+          agenda: true,
+          samen: true,
+          family: true
+        },
+        homeOrder: ["checks", "agenda", "samen", "family"],
+        homeSizes: { checks: "normal", agenda: "normal", samen: "normal", family: "normal" },
         editingAgendaId: null,
         editingHabitId: null,
         createKind: "proposal",
@@ -646,6 +699,15 @@
             calMonth: typeof p.calMonth === "number" ? p.calMonth : base.calMonth,
             calCollapsed: !!p.calCollapsed,
             sectionOrder: Array.isArray(p.sectionOrder) && p.sectionOrder.length === 2 ? p.sectionOrder : base.sectionOrder,
+            homeWidgets: Object.assign({}, base.homeWidgets, p.homeWidgets || {}),
+            homeOrder: (function() {
+              var baseO = ["checks", "agenda", "samen", "family"];
+              if (!Array.isArray(p.homeOrder)) return baseO;
+              var out = p.homeOrder.filter(function(k) { return baseO.indexOf(k) >= 0; });
+              baseO.forEach(function(k) { if (out.indexOf(k) < 0) out.push(k); });
+              return out;
+            })(),
+            homeSizes: Object.assign({ checks: "normal", agenda: "normal", samen: "normal", family: "normal" }, p.homeSizes || {}),
             editingAgendaId: p.editingAgendaId || null,
             editingHabitId: p.editingHabitId || null,
             createKind: p.createKind || "proposal",
@@ -1028,8 +1090,8 @@
           }
           if (fja) fja.onclick = function() { state.selectedDate = todayStr; state.tab = "agenda"; saveState(); };
           if (dock) {
-            dock.className = "mobile-dock";
-            var stabs = [["vandaag", "Vandaag"], ["agenda", "Agenda"], ["samen", "Samen"]];
+            dock.className = "mobile-dock four";
+            var stabs = [["home", "Home"], ["vandaag", "Vandaag"], ["agenda", "Agenda"], ["samen", "Samen"]];
             dock.innerHTML = stabs.map(function(t) {
               return '<button type="button" class="' + (state.tab === t[0] ? "active" : "") + '" data-dock="' + t[0] + '">' + t[1] + '</button>';
             }).join("");
@@ -1122,6 +1184,14 @@
             ? ("Wachtrij (" + state.pendingCalendarSync.length + "): " + state.pendingCalendarSync.slice(-3).map(function(q) { return q.action + " (" + q.status + ")"; }).join(" • "))
             : "Geen openstaande sync-items.";
         }
+        var hw = state.homeWidgets || {};
+        var kpiEl = document.getElementById("kpiStrip");
+        var focEl = document.getElementById("focusStrip");
+        var qbEl = document.getElementById("quickBar");
+        if (kpiEl) kpiEl.style.display = hw.kpis === false ? "none" : "";
+        if (focEl) focEl.style.display = hw.focus === false ? "none" : "";
+        if (qbEl) qbEl.style.display = hw.quickAdd === false ? "none" : "";
+        renderHomeCustomizer();
         renderOrderControls();
         renderProControls();
         updateKpis();
@@ -1253,6 +1323,7 @@
         } else {
           wrap.innerHTML =
             '<nav class="tabs" style="margin-bottom:var(--gap);">' +
+            '<button class="tab ' + (state.tab === "home" ? "active" : "") + '" type="button" data-tab="home">Home</button>' +
             '<button class="tab ' + (state.tab === "vandaag" ? "active" : "") + '" type="button" data-tab="vandaag">Vandaag</button>' +
             '<button class="tab ' + (state.tab === "agenda" ? "active" : "") + '" type="button" data-tab="agenda">Agenda</button>' +
             '<button class="tab ' + (state.tab === "samen" ? "active" : "") + '" type="button" data-tab="samen">Samen</button>' +
@@ -1266,7 +1337,8 @@
           else if (state.tab === "ritten") renderRitten(view);
           else renderGezinsSamen(view);
         } else {
-          if (state.tab === "vandaag") renderVandaag(view);
+          if (state.tab === "home") renderHome(view);
+          else if (state.tab === "vandaag") renderVandaag(view);
           else if (state.tab === "agenda") renderAgenda(view);
           else renderSamen(view);
         }
@@ -1278,7 +1350,7 @@
         if (!container) return;
         container.innerHTML = "";
         state.sectionOrder.forEach(function(sec) {
-          if (sec === "calendar") container.appendChild(buildCalendarCard());
+          if (sec === "calendar" && (state.homeWidgets && state.homeWidgets.calendar !== false)) container.appendChild(buildCalendarCard());
           if (sec === "main") container.appendChild(buildMainBlock());
         });
       }
@@ -1679,6 +1751,125 @@
         mountLiveMap(activeLive);
 }
 
+      function renderHome(view) {
+        var hw = state.homeWidgets || {};
+        var doneCount = state.habits.filter(function(h) { return h.doneAt; }).length;
+        var pct = state.habits.length ? Math.round((doneCount / state.habits.length) * 100) : 0;
+        var dayAgenda = getAgendaForDate(state.selectedDate);
+        var openSamen = state.items.filter(function(i) { return !i.confirmed; });
+        var openChores = state.family.chores.filter(function(c) { return !c.done; });
+        var nextRides = state.family.rides.slice().sort(function(a, b) { return (a.date + a.time).localeCompare(b.date + b.time); }).slice(0, 3);
+
+        var headCard = document.createElement("div");
+        headCard.className = "card";
+        headCard.innerHTML =
+          '<div class="between"><div><strong class="card-title">Mijn Homepage</strong><div class="muted">Zelf in te richten overzicht voor ' + escapeHtml(todayStr) + '</div></div>' +
+          '<button type="button" class="small primary" id="homeOpenPicker">Onderdelen kiezen</button></div>';
+        view.appendChild(headCard);
+        headCard.querySelector("#homeOpenPicker").onclick = function() {
+          renderHomeCustomizer();
+          closeDrawersExcept("homeDrawer");
+        };
+
+        var grid = document.createElement("div");
+        grid.className = "home-grid";
+
+        var order = state.homeOrder || ["checks", "agenda", "samen", "family"];
+        var draggedKey = null;
+        order.forEach(function(key) {
+          if (key === "checks" && hw.checks !== false) {
+            var cCard = document.createElement("div");
+            cCard.className = "card home-card" + ((state.homeSizes && state.homeSizes["checks"] === "wide") ? " wide" : "");
+            cCard.draggable = true;
+            cCard.dataset.homeKey = "checks";
+            cCard.innerHTML =
+              '<div class="between"><strong class="card-title"><span class="drag-handle" title="Sleep om te verplaatsen">⋮⋮</span> Checks vandaag</strong><button type="button" class="small" data-go="vandaag">Alles</button></div>' +
+              '<div class="bar"><div style="width:' + pct + '%"></div></div>' +
+              state.habits.slice(0, 4).map(function(h) {
+                return '<div class="check-item"><span>' + escapeHtml(h.title) + '</span><button type="button" class="small ' + (h.doneAt ? "active" : "primary") + '" data-hcheck="' + escapeHtml(h.id) + '">' + (h.doneAt ? h.doneAt : "Check") + '</button></div>';
+              }).join("");
+            cCard.querySelectorAll("[data-hcheck]").forEach(function(b) {
+              b.onclick = function() {
+                var h = state.habits.find(function(x) { return x.id === b.dataset.hcheck; }); if (!h) return;
+                h.doneAt = h.doneAt ? "" : new Date().toTimeString().slice(0, 5);
+                saveState();
+              };
+            });
+            grid.appendChild(cCard);
+          } else if (key === "agenda" && hw.agenda !== false) {
+            var aCard = document.createElement("div");
+            aCard.className = "card home-card" + ((state.homeSizes && state.homeSizes["agenda"] === "wide") ? " wide" : "");
+            aCard.draggable = true;
+            aCard.dataset.homeKey = "agenda";
+            aCard.innerHTML =
+              '<div class="between"><strong class="card-title"><span class="drag-handle" title="Sleep om te verplaatsen">⋮⋮</span> Agenda (' + escapeHtml(state.selectedDate) + ')</strong><button type="button" class="small" data-go="agenda">Open</button></div>' +
+              (dayAgenda.length
+                ? dayAgenda.slice(0, 4).map(function(e) { return '<div class="agenda-item"><span><strong>' + escapeHtml(e.time) + '</strong> ' + escapeHtml(e.title) + '</span><span class="pill">' + escapeHtml(e.tag || "Eigen") + '</span></div>'; }).join("")
+                : '<div class="muted" style="margin-top:10px;">Geen afspraken op deze dag.</div>');
+            grid.appendChild(aCard);
+          } else if (key === "samen" && hw.samen !== false) {
+            var sCard = document.createElement("div");
+            sCard.className = "card home-card" + ((state.homeSizes && state.homeSizes["samen"] === "wide") ? " wide" : "");
+            sCard.draggable = true;
+            sCard.dataset.homeKey = "samen";
+            sCard.innerHTML =
+              '<div class="between"><strong class="card-title"><span class="drag-handle" title="Sleep om te verplaatsen">⋮⋮</span> Samen open (' + openSamen.length + ')</strong><button type="button" class="small" data-go="samen">Open</button></div>' +
+              (openSamen.length
+                ? openSamen.slice(0, 4).map(function(it) { return '<div class="check-item"><span><strong>' + escapeHtml(it.title) + '</strong></span><span class="pill">' + escapeHtml(it.group) + '</span></div>'; }).join("")
+                : '<div class="muted" style="margin-top:10px;">Alles bevestigd.</div>');
+            grid.appendChild(sCard);
+          } else if (key === "family" && hw.family !== false) {
+            var fCard = document.createElement("div");
+            fCard.className = "card home-card" + ((state.homeSizes && state.homeSizes["family"] === "wide") ? " wide" : "");
+            fCard.draggable = true;
+            fCard.dataset.homeKey = "family";
+            fCard.innerHTML =
+              '<div class="between"><strong class="card-title"><span class="drag-handle" title="Sleep om te verplaatsen">⋮⋮</span> Gezin (' + openChores.length + ' klusjes open)</strong><button type="button" class="small" data-mode-fam="1">Gezinsmodus</button></div>' +
+              (nextRides.length
+                ? nextRides.map(function(r) { return '<div class="agenda-item"><span><strong>' + escapeHtml(r.time) + '</strong> ' + escapeHtml(r.title) + '</span><span class="pill">' + escapeHtml(r.driver) + '</span></div>'; }).join("")
+                : '<div class="muted" style="margin-top:10px;">Geen ritten gepland.</div>');
+            var mfBtn = fCard.querySelector("[data-mode-fam]");
+            if (mfBtn) mfBtn.onclick = function() { state.mode = "family"; state.tab = "klusjes"; saveState(); };
+            grid.appendChild(fCard);
+          }
+        });
+        grid.querySelectorAll(".home-card").forEach(function(card) {
+          card.addEventListener("dragstart", function() {
+            draggedKey = card.dataset.homeKey;
+            card.classList.add("dragging");
+          });
+          card.addEventListener("dragend", function() {
+            draggedKey = null;
+            grid.querySelectorAll(".home-card").forEach(function(c) { c.classList.remove("dragging", "drag-over"); });
+          });
+          card.addEventListener("dragover", function(e) {
+            e.preventDefault();
+            if (card.dataset.homeKey !== draggedKey) card.classList.add("drag-over");
+          });
+          card.addEventListener("dragleave", function() { card.classList.remove("drag-over"); });
+          card.addEventListener("drop", function(e) {
+            e.preventDefault();
+            card.classList.remove("drag-over");
+            var targetKey = card.dataset.homeKey;
+            if (!draggedKey || !targetKey || draggedKey === targetKey) return;
+            var arr = (state.homeOrder || ["checks", "agenda", "samen", "family"]).slice();
+            var fromIdx = arr.indexOf(draggedKey);
+            var toIdx = arr.indexOf(targetKey);
+            if (fromIdx < 0 || toIdx < 0) return;
+            arr.splice(fromIdx, 1);
+            arr.splice(toIdx, 0, draggedKey);
+            state.homeOrder = arr;
+            saveState();
+            showToast("Home-volgorde opgeslagen");
+          });
+        });
+
+        view.appendChild(grid);
+        view.querySelectorAll("[data-go]").forEach(function(b) {
+          b.onclick = function() { state.tab = b.dataset.go; saveState(); };
+        });
+      }
+
       function renderVandaag(view) {
         var doneCount = state.habits.filter(function(h) { return h.doneAt; }).length;
         var pct = state.habits.length ? Math.round((doneCount / state.habits.length) * 100) : 0;
@@ -1989,12 +2180,91 @@
       });
 
       function closeDrawersExcept(keepId) {
-        ["styleDrawer", "syncDrawer", "proDrawer"].forEach(function(id) {
+        ["homeDrawer", "styleDrawer", "syncDrawer", "proDrawer"].forEach(function(id) {
           var el = document.getElementById(id);
           if (el) el.classList.toggle("open", id === keepId ? !el.classList.contains("open") : false);
         });
       }
 
+      var HOME_WIDGET_DEFS = [
+        ["kpis", "KPI-kaarten (Vandaag / Agenda / Samen)"],
+        ["focus", "Focusbalk (Eerstvolgende & Volgende check)"],
+        ["quickAdd", "Snel toevoegen-balk"],
+        ["calendar", "Kalender & weekoverzicht"],
+        ["checks", "Checks (Vandaag)"],
+        ["agenda", "Dagagenda"],
+        ["samen", "Samen (voorstellen & polls)"],
+        ["family", "Gezin (klusjes & ritten)"]
+      ];
+      function renderHomeCustomizer() {
+        var box = document.getElementById("homeWidgetToggles");
+        if (!box) return;
+        var hw = state.homeWidgets || {};
+        box.innerHTML = HOME_WIDGET_DEFS.map(function(def) {
+          var key = def[0], label = def[1];
+          var checked = hw[key] !== false;
+          return '<label class="widget-toggle"><span>' + escapeHtml(label) + '</span><input type="checkbox" data-hw-key="' + key + '" ' + (checked ? "checked" : "") + ' /></label>';
+        }).join("");
+        box.querySelectorAll("[data-hw-key]").forEach(function(inp) {
+          inp.onchange = function() {
+            state.homeWidgets[inp.dataset.hwKey] = inp.checked;
+            saveState();
+          };
+        });
+        var labels = { checks: "Checks vandaag", agenda: "Agenda", samen: "Samen open", family: "Gezin" };
+        var order = state.homeOrder || ["checks", "agenda", "samen", "family"];
+        var orderBox = document.getElementById("homeOrderList");
+        if (!orderBox) {
+          orderBox = document.createElement("div");
+          orderBox.id = "homeOrderList";
+          orderBox.className = "home-order-list";
+          box.parentNode.appendChild(orderBox);
+        }
+        orderBox.innerHTML =
+          '<div class="between" style="margin-bottom:6px;"><strong class="card-title" style="font-size:0.9rem;">Volgorde kaarten op Home</strong><button type="button" class="small" id="homeOrderReset">Standaard</button></div>' +
+          order.map(function(key, idx) {
+            return '<div class="order-row"><span><span class="drag-handle">⋮⋮</span> ' + escapeHtml(labels[key] || key) + '</span><div class="row">' +
+              '<select class="small" data-hsize="' + key + '" style="padding:4px 8px;font-size:0.78rem;">' +
+                '<option value="normal" ' + ((state.homeSizes && state.homeSizes[key]) !== "wide" ? "selected" : "") + '>Normaal</option>' +
+                '<option value="wide" ' + ((state.homeSizes && state.homeSizes[key]) === "wide" ? "selected" : "") + '>Breed</option>' +
+              '</select>' +
+              '<button type="button" class="small" data-hmove="' + idx + ':-1" ' + (idx === 0 ? "disabled" : "") + '>▲</button>' +
+              '<button type="button" class="small" data-hmove="' + idx + ':1" ' + (idx === order.length - 1 ? "disabled" : "") + '>▼</button>' +
+              '</div></div>';
+          }).join("");
+        orderBox.querySelectorAll("[data-hsize]").forEach(function(sel) {
+          sel.onchange = function() {
+            state.homeSizes = Object.assign({ checks: "normal", agenda: "normal", samen: "normal", family: "normal" }, state.homeSizes || {});
+            state.homeSizes[sel.dataset.hsize] = sel.value;
+            saveState();
+          };
+        });
+                orderBox.querySelectorAll("[data-hmove]").forEach(function(btn) {
+          btn.onclick = function() {
+            var p = btn.dataset.hmove.split(":");
+            var idx = Number(p[0]), tgt = idx + Number(p[1]);
+            if (tgt < 0 || tgt >= order.length) return;
+            var arr = order.slice();
+            var tmp = arr[idx]; arr[idx] = arr[tgt]; arr[tgt] = tmp;
+            state.homeOrder = arr;
+            saveState();
+          };
+        });
+        var rBtn = orderBox.querySelector("#homeOrderReset");
+        if (rBtn) rBtn.onclick = function() { state.homeOrder = ["checks", "agenda", "samen", "family"]; state.homeSizes = { checks: "normal", agenda: "normal", samen: "normal", family: "normal" }; saveState(); showToast("Volgorde en grootte gereset"); };
+      }
+      document.getElementById("btnHomeCustomize").onclick = function() {
+        renderHomeCustomizer();
+        closeDrawersExcept("homeDrawer");
+      };
+      document.getElementById("homePresetMinimal").onclick = function() {
+        state.homeWidgets = { kpis: true, focus: true, quickAdd: true, calendar: false, checks: true, agenda: true, samen: false, family: false };
+        saveState(); renderHomeCustomizer(); showToast("Rustige homepage ingesteld");
+      };
+      document.getElementById("homePresetAll").onclick = function() {
+        state.homeWidgets = { kpis: true, focus: true, quickAdd: true, calendar: true, checks: true, agenda: true, samen: true, family: true };
+        saveState(); renderHomeCustomizer(); showToast("Alle onderdelen aan");
+      };
       document.getElementById("btnStyle").onclick = function() { closeDrawersExcept("styleDrawer"); };
       document.getElementById("btnSync").onclick = function() { closeDrawersExcept("syncDrawer"); };
       document.getElementById("btnPro").onclick = function() { closeDrawersExcept("proDrawer"); };
