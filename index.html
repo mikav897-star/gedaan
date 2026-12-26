@@ -1,1 +1,646 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Gedaan? — Checks, Agenda & Samen</title>
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <meta name="theme-color" content="#22c55e" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+  <style>
+    :root {
+      --bg: #0f1412;
+      --surface: #171f1c;
+      --surface-2: #1f2a26;
+      --text: #f2f6f4;
+      --muted: #9fb0a8;
+      --accent: #22c55e;
+      --accent-soft: rgba(34, 197, 94, 0.16);
+      --border: rgba(255, 255, 255, 0.1);
+      --radius: 16px;
+      --pad: 14px;
+      --gap: 10px;
+    }
+    body.light {
+      --bg: #f4f7f5;
+      --surface: #ffffff;
+      --surface-2: #eef3f0;
+      --text: #111815;
+      --muted: #55665e;
+      --border: rgba(17, 24, 21, 0.1);
+    }
+    body.card-sharp { --radius: 6px; }
+    body.card-minimal { --radius: 22px; }
+    body.density-compact { --pad: 10px; --gap: 7px; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: calc(16px + env(safe-area-inset-top)) 14px calc(36px + env(safe-area-inset-bottom));
+    }
+    .app { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
+    header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 4px; }
+    h1 { font-size: 1.35rem; letter-spacing: -0.02em; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button, input, select {
+      font: inherit;
+      color: var(--text);
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+    }
+    button { cursor: pointer; font-weight: 600; }
+    button.small { padding: 5px 9px; font-size: 0.82rem; }
+    button.primary { background: var(--accent); color: #06210f; border-color: transparent; }
+    button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+    .tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      background: var(--surface); padding: 5px; border-radius: var(--radius);
+      border: 1px solid var(--border); margin-bottom: var(--gap);
+    }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: var(--pad); margin-bottom: var(--gap);
+    }
+    .muted { color: var(--muted); font-size: 0.86rem; }
+    .bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 8px 0 12px; }
+    .bar > div { height: 100%; background: var(--accent); transition: width 0.2s; }
+    .check-item, .agenda-item {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border);
+    }
+    .check-item:last-child, .agenda-item:last-child { border-bottom: 0; }
+    .pill { font-size: 0.76rem; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .drawer { display: none; }
+    .drawer.open { display: block; }
+    .swatches { display: flex; gap: 8px; margin-top: 8px; }
+    .swatch { width: 28px; height: 28px; border-radius: 999px; border: 2px solid transparent; padding: 0; }
+    .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .full { grid-column: 1 / -1; }
+    .sections-wrap { display: flex; flex-direction: column; gap: var(--gap); }
+    .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    .cal-dow { font-size: 0.72rem; color: var(--muted); padding-bottom: 2px; }
+    .cal-day {
+      background: var(--surface-2); border: 1px solid transparent; border-radius: 10px;
+      padding: 6px 2px; font-size: 0.84rem; font-weight: 500;
+      display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 38px;
+    }
+    .cal-day.empty { background: transparent; pointer-events: none; }
+    .cal-day.today { border-color: var(--muted); }
+    .cal-day.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    .cal-dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+    .order-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem;
+    }
+    .order-row:last-child { border-bottom: 0; }
+    .toast {
+      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
+      background: var(--surface-2); border: 1px solid var(--accent);
+      padding: 8px 14px; border-radius: 999px; font-size: 0.88rem; display: none; z-index: 20;
+    }
+    @media (max-width: 540px) { .grid-form { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Gedaan?</h1>
+        <div class="muted" id="subStatus">Lokaal opgeslagen • PWA klaar</div>
+      </div>
+      <div class="row">
+        <button id="btnStyle" type="button">Stijl &amp; Indeling</button>
+        <button id="btnPro" type="button">Pro</button>
+      </div>
+    </header>
 
+    <section class="card drawer" id="styleDrawer" style="margin-bottom:0;">
+      <strong>Stijl &amp; kleur</strong>
+      <div class="row" style="margin-top:8px;">
+        <button id="btnTheme" type="button">Licht/Donker</button>
+        <select id="cardStyle">
+          <option value="card-rounded">Afgerond</option>
+          <option value="card-sharp">Strak</option>
+          <option value="card-minimal">Minimaal</option>
+        </select>
+        <select id="densitySel">
+          <option value="normal">Normaal</option>
+          <option value="compact">Compact</option>
+        </select>
+      </div>
+      <div class="swatches" id="swatches"></div>
+
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
+        <strong>Indeling hoofdpagina</strong>
+        <div class="muted" style="margin:2px 0 6px;">Pas de volgorde van blokken aan.</div>
+        <div id="orderList"></div>
+      </div>
+    </section>
+
+    <section class="card drawer" id="proDrawer" style="margin-bottom:0;">
+      <strong>Gedaan? Pro (voorbeeld)</strong>
+      <p class="muted" style="margin-top:4px;">Onbeperkte groepen &amp; sportteams, slimme herinneringen, agenda-sync en back-up.</p>
+      <div class="row" style="margin-top:8px;">
+        <button class="primary" id="btnTogglePro" type="button">Activeer test-Pro</button>
+      </div>
+    </section>
+
+    <div class="sections-wrap" id="sectionsWrap"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STORAGE_KEY = "gedaan_pwa_v1";
+    const ACCENTS = ["#22c55e", "#0ea5e9", "#6366f1", "#f97316", "#ec4899", "#64748b"];
+    const MEMBERS = ["Jij", "Sanne", "Bram", "Lisa"];
+    const MONTHS = ["Januari", "Februari", "Maart", "April", "Mei", "Juni", "Juli", "Augustus", "September", "Oktober", "November", "December"];
+    const DOW = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    const defaultState = {
+      tab: "vandaag",
+      onlyOpen: false,
+      accent: "#22c55e",
+      light: false,
+      cardStyle: "card-rounded",
+      density: "normal",
+      pro: false,
+      activeMember: "Jij",
+      selectedDate: todayStr,
+      calYear: new Date().getFullYear(),
+      calMonth: new Date().getMonth(),
+      calCollapsed: false,
+      sectionOrder: ["calendar", "main"],
+      habits: [
+        { id: "h1", title: "Deur op slot", cadence: "Dagelijks", doneAt: "08:12" },
+        { id: "h2", title: "Vitamines gepakt", cadence: "Dagelijks", doneAt: "" },
+        { id: "h3", title: "Planten water geven", cadence: "Elke 14 dagen", doneAt: "" }
+      ],
+      agenda: [
+        { id: "a1", date: todayStr, time: "18:30", title: "Etentje voorbereiden", tag: "Eigen" }
+      ],
+      items: [
+        {
+          id: "i1", kind: "proposal", group: "Familie", title: "Etentje bij De Boer",
+          date: todayStr, time: "19:00",
+          votes: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "yes" }, confirmed: false
+        },
+        {
+          id: "i2", kind: "poll", group: "Vrienden", title: "Weekendje weg prikken",
+          options: [
+            { id: "o1", label: "Za 14 nov", date: "2026-11-14", votes: ["Jij", "Sanne"] },
+            { id: "o2", label: "Zo 15 nov", date: "2026-11-15", votes: ["Jij", "Bram", "Lisa"] },
+            { id: "o3", label: "Za 21 nov", date: "2026-11-21", votes: ["Sanne"] }
+          ], confirmed: false
+        },
+        {
+          id: "i3", kind: "training", group: "Zaterdag 1", title: "Dinsdagtraining",
+          date: todayStr, gatherTime: "18:45", startTime: "19:30",
+          location: "Veld 2", minAttendees: 3,
+          attendance: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "yes" }, confirmed: false
+        }
+      ]
+    };
+
+    function cloneDefault() { return JSON.parse(JSON.stringify(defaultState)); }
+
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return cloneDefault();
+        const p = JSON.parse(raw);
+        return {
+          ...cloneDefault(),
+          ...p,
+          sectionOrder: Array.isArray(p.sectionOrder) && p.sectionOrder.length === 2 ? p.sectionOrder : ["calendar", "main"],
+          habits: Array.isArray(p.habits) ? p.habits : cloneDefault().habits,
+          agenda: Array.isArray(p.agenda) ? p.agenda : cloneDefault().agenda,
+          items: Array.isArray(p.items) ? p.items : cloneDefault().items
+        };
+      } catch {
+        return cloneDefault();
+      }
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      applyTheme();
+      render();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      if (!el) return;
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { el.style.display = "none"; }, 2200);
+    }
+
+    function applyTheme() {
+      document.documentElement.style.setProperty("--accent", state.accent);
+      document.body.classList.toggle("light", state.light);
+      document.body.classList.toggle("density-compact", state.density === "compact");
+      document.body.classList.remove("card-rounded", "card-sharp", "card-minimal");
+      document.body.classList.add(state.cardStyle);
+      const cs = document.getElementById("cardStyle");
+      const ds = document.getElementById("densitySel");
+      const sub = document.getElementById("subStatus");
+      if (cs) cs.value = state.cardStyle;
+      if (ds) ds.value = state.density;
+      if (sub) {
+        sub.textContent = state.pro
+          ? "Pro actief • Lokaal opgeslagen"
+          : "Gratis basis • Lokaal opgeslagen";
+      }
+      renderOrderControls();
+    }
+
+    function renderOrderControls() {
+      const list = document.getElementById("orderList");
+      if (!list) return;
+      const labels = { calendar: "Maandoverzicht", main: "Tabs (Vandaag / Agenda / Samen)" };
+      list.innerHTML = state.sectionOrder.map((key, idx) => `
+        <div class="order-row">
+          <span>${labels[key] || key}</span>
+          <div class="row">
+            <button type="button" class="small" data-move="${idx}:-1" ${idx === 0 ? "disabled" : ""}>▲</button>
+            <button type="button" class="small" data-move="${idx}:1" ${idx === state.sectionOrder.length - 1 ? "disabled" : ""}>▼</button>
+          </div>
+        </div>
+      `).join("");
+      list.querySelectorAll("[data-move]").forEach(btn => {
+        btn.onclick = () => {
+          const [idxStr, dirStr] = btn.dataset.move.split(":");
+          const idx = Number(idxStr);
+          const target = idx + Number(dirStr);
+          if (target < 0 || target >= state.sectionOrder.length) return;
+          const arr = [...state.sectionOrder];
+          [arr[idx], arr[target]] = [arr[target], arr[idx]];
+          state.sectionOrder = arr;
+          saveState();
+        };
+      });
+    }
+
+    function dateHasEvents(dateStr) {
+      return state.agenda.some(e => e.date === dateStr) ||
+             state.items.some(i => i.date === dateStr);
+    }
+
+    function buildCalendarCard() {
+      const card = document.createElement("section");
+      card.className = "card";
+      card.style.marginBottom = "0";
+      const y = state.calYear;
+      const m = state.calMonth;
+      const first = new Date(y, m, 1);
+      const startOffset = (first.getDay() + 6) % 7;
+      const daysInMonth = new Date(y, m + 1, 0).getDate();
+
+      let cells = DOW.map(d => `<div class="cal-dow">${d}</div>`).join("");
+      for (let i = 0; i < startOffset; i++) cells += `<div class="cal-day empty"></div>`;
+      for (let day = 1; day <= daysInMonth; day++) {
+        const ds = `${y}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const cls = ["cal-day"];
+        if (ds === todayStr) cls.push("today");
+        if (ds === state.selectedDate) cls.push("selected");
+        const dot = dateHasEvents(ds) ? `<span class="cal-dot"></span>` : "";
+        cells += `<button type="button" class="${cls.join(" ")}" data-caldate="${ds}"><span>${day}</span>${dot}</button>`;
+      }
+
+      const dayAgenda = state.agenda.filter(e => e.date === state.selectedDate);
+      card.innerHTML = `
+        <div class="cal-head">
+          <strong>${MONTHS[m]} ${y}</strong>
+          <div class="row">
+            <button type="button" class="small" id="calPrev">‹</button>
+            <button type="button" class="small" id="calToday">Vandaag</button>
+            <button type="button" class="small" id="calNext">›</button>
+            <button type="button" class="small" id="calToggle">${state.calCollapsed ? "Uitklappen" : "Inklappen"}</button>
+          </div>
+        </div>
+        ${state.calCollapsed ? `<div class="muted">Geselecteerd: ${state.selectedDate} (${dayAgenda.length} afspraken)</div>` : `
+          <div class="cal-grid">${cells}</div>
+          <div class="muted" style="margin-top:8px;">
+            <strong>${state.selectedDate}:</strong> ${dayAgenda.length ? dayAgenda.map(e => `${e.time} ${e.title}`).join(" • ") : "Geen afspraken"}
+          </div>
+        `}
+      `;
+
+      card.querySelector("#calPrev").onclick = () => {
+        if (state.calMonth === 0) { state.calMonth = 11; state.calYear--; } else state.calMonth--;
+        saveState();
+      };
+      card.querySelector("#calNext").onclick = () => {
+        if (state.calMonth === 11) { state.calMonth = 0; state.calYear++; } else state.calMonth++;
+        saveState();
+      };
+      card.querySelector("#calToday").onclick = () => {
+        const now = new Date();
+        state.calYear = now.getFullYear();
+        state.calMonth = now.getMonth();
+        state.selectedDate = todayStr;
+        saveState();
+      };
+      card.querySelector("#calToggle").onclick = () => {
+        state.calCollapsed = !state.calCollapsed;
+        saveState();
+      };
+      card.querySelectorAll("[data-caldate]").forEach(btn => {
+        btn.onclick = () => {
+          state.selectedDate = btn.dataset.caldate;
+          saveState();
+        };
+      });
+      return card;
+    }
+
+    function syncToAgenda(item, labelDate, labelTime, extraTag) {
+      const existingIdx = state.agenda.findIndex(e => e.sourceId === item.id);
+      const entry = {
+        id: existingIdx >= 0 ? state.agenda[existingIdx].id : "a_" + Date.now(),
+        sourceId: item.id,
+        date: labelDate,
+        time: labelTime || "19:00",
+        title: item.title,
+        tag: extraTag || item.group
+      };
+      if (existingIdx >= 0) state.agenda[existingIdx] = entry;
+      else state.agenda.push(entry);
+      item.confirmed = true;
+    }
+
+    function whatsappText(item) {
+      if (item.kind === "training") {
+        const yes = Object.entries(item.attendance).filter(([, v]) => v === "yes").map(([k]) => k);
+        const no = Object.entries(item.attendance).filter(([, v]) => v === "no").map(([k]) => k);
+        return [
+          `${item.title} (${item.group}) - ${item.date}`,
+          `Verzamelen: ${item.gatherTime} | Start: ${item.startTime} | ${item.location}`,
+          `Aanwezig (${yes.length}): ${yes.join(", ") || "-"}`,
+          `Afwezig (${no.length}): ${no.join(", ") || "-"}`
+        ].join("\n");
+      }
+      if (item.kind === "poll") {
+        return `${item.title} (${item.group})\n` + item.options.map(o => `- ${o.label}: ${o.votes.length} stemmen`).join("\n");
+      }
+      return `${item.title} (${item.group}) op ${item.date} om ${item.time}`;
+    }
+
+    function buildMainBlock() {
+      const wrap = document.createElement("div");
+      wrap.innerHTML = `
+        <nav class="tabs">
+          <button class="tab ${state.tab === "vandaag" ? "active" : ""}" type="button" data-tab="vandaag">Vandaag</button>
+          <button class="tab ${state.tab === "agenda" ? "active" : ""}" type="button" data-tab="agenda">Agenda</button>
+          <button class="tab ${state.tab === "samen" ? "active" : ""}" type="button" data-tab="samen">Samen</button>
+        </nav>
+        <main id="view"></main>
+      `;
+      wrap.querySelectorAll(".tab").forEach(t => {
+        t.onclick = () => { state.tab = t.dataset.tab; saveState(); };
+      });
+      const view = wrap.querySelector("#view");
+      if (state.tab === "vandaag") renderVandaag(view);
+      if (state.tab === "agenda") renderAgenda(view);
+      if (state.tab === "samen") renderSamen(view);
+      return wrap;
+    }
+
+    function render() {
+      const container = document.getElementById("sectionsWrap");
+      if (!container) return;
+      container.innerHTML = "";
+      state.sectionOrder.forEach(sec => {
+        if (sec === "calendar") container.appendChild(buildCalendarCard());
+        if (sec === "main") container.appendChild(buildMainBlock());
+      });
+    }
+
+    function renderVandaag(view) {
+      const doneCount = state.habits.filter(h => h.doneAt).length;
+      const pct = state.habits.length ? Math.round((doneCount / state.habits.length) * 100) : 0;
+      const list = state.onlyOpen ? state.habits.filter(h => !h.doneAt) : state.habits;
+      view.innerHTML = `
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${doneCount} van ${state.habits.length} klaar</strong>
+            <button id="toggleOpen" type="button">${state.onlyOpen ? "Toon alles" : "Alleen open"}</button>
+          </div>
+          <div class="bar"><div style="width:${pct}%"></div></div>
+          ${list.map(h => `
+            <div class="check-item">
+              <div><div><strong>${h.title}</strong></div><div class="muted">${h.cadence}</div></div>
+              <button type="button" class="${h.doneAt ? "active" : "primary"}" data-habit="${h.id}">${h.doneAt ? "Gedaan " + h.doneAt : "Check"}</button>
+            </div>
+          `).join("") || `<div class="muted">Alles is vandaag al afgevinkt.</div>`}
+        </div>
+        <div class="card">
+          <strong>Nieuwe check</strong>
+          <div class="grid-form">
+            <input id="habitTitle" placeholder="Bijv. Deur op slot" />
+            <select id="habitCadence">
+              <option>Dagelijks</option><option>Wekelijks</option><option>Elke 14 dagen</option><option>Maandelijks</option>
+            </select>
+            <button class="primary full" id="addHabit" type="button">Toevoegen</button>
+          </div>
+        </div>
+      `;
+      view.querySelector("#toggleOpen").onclick = () => { state.onlyOpen = !state.onlyOpen; saveState(); };
+      view.querySelectorAll("[data-habit]").forEach(btn => {
+        btn.onclick = () => {
+          const h = state.habits.find(x => x.id === btn.dataset.habit);
+          h.doneAt = h.doneAt ? "" : new Date().toTimeString().slice(0, 5);
+          saveState();
+        };
+      });
+      view.querySelector("#addHabit").onclick = () => {
+        const title = view.querySelector("#habitTitle").value.trim();
+        if (!title) return;
+        state.habits.push({ id: "h_" + Date.now(), title, cadence: view.querySelector("#habitCadence").value, doneAt: "" });
+        saveState();
+      };
+    }
+
+    function renderAgenda(view) {
+      const items = state.agenda.filter(e => e.date === state.selectedDate);
+      view.innerHTML = `
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong>Dagplanner (${state.selectedDate})</strong>
+            <input type="date" id="agendaDate" value="${state.selectedDate}" />
+          </div>
+          <div style="margin-top:10px;">
+            ${items.map(e => `
+              <div class="agenda-item">
+                <div><strong>${e.time}</strong> • ${e.title}</div>
+                <span class="pill">${e.tag}</span>
+              </div>
+            `).join("") || `<div class="muted" style="padding:10px 0;">Geen afspraken op deze dag.</div>`}
+          </div>
+        </div>
+        <div class="card">
+          <strong>Nieuwe afspraak</strong>
+          <div class="grid-form">
+            <input type="time" id="agTime" value="10:00" />
+            <input id="agTitle" placeholder="Titel afspraak" />
+            <button class="primary full" id="addAg" type="button">Opslaan in agenda</button>
+          </div>
+        </div>
+      `;
+      view.querySelector("#agendaDate").onchange = e => { state.selectedDate = e.target.value; saveState(); };
+      view.querySelector("#addAg").onclick = () => {
+        const title = view.querySelector("#agTitle").value.trim();
+        if (!title) return;
+        state.agenda.push({ id: "a_" + Date.now(), date: state.selectedDate, time: view.querySelector("#agTime").value || "10:00", title, tag: "Eigen" });
+        saveState();
+      };
+    }
+
+    function renderSamen(view) {
+      view.innerHTML = `
+        <div class="card">
+          <div class="row" style="justify-content:space-between;">
+            <strong>Actief lid</strong>
+            <select id="memberSel">${MEMBERS.map(m => `<option ${m === state.activeMember ? "selected" : ""}>${m}</option>`).join("")}</select>
+          </div>
+        </div>
+        ${state.items.map(item => {
+          const conflicts = item.date ? state.agenda.filter(e => e.date === item.date && e.sourceId !== item.id).length : 0;
+          if (item.kind === "training") {
+            const yesCount = Object.values(item.attendance).filter(v => v === "yes").length;
+            return `
+              <div class="card">
+                <div class="row" style="justify-content:space-between;">
+                  <strong>${item.title}</strong>
+                  <span class="pill">${item.group} • Training</span>
+                </div>
+                <div class="muted" style="margin:4px 0 8px;">${item.date} • Verzamelen ${item.gatherTime} • Start ${item.startTime} • ${item.location}</div>
+                <div class="muted">Aanwezig: ${yesCount} (min. ${item.minAttendees}) ${conflicts ? "• Conflict op agenda" : ""}</div>
+                <div class="row" style="margin-top:8px;">
+                  ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.attendance[state.activeMember] === st ? "active" : ""}" data-att="${item.id}:${st}">${st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig"}</button>`).join("")}
+                  <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
+                  <button type="button" class="primary" data-conf-tr="${item.id}">${item.confirmed ? "Bijgewerkt" : "In agenda"}</button>
+                </div>
+              </div>`;
+          }
+          if (item.kind === "poll") {
+            const best = [...item.options].sort((a, b) => b.votes.length - a.votes.length)[0];
+            return `
+              <div class="card">
+                <div class="row" style="justify-content:space-between;">
+                  <strong>${item.title}</strong>
+                  <span class="pill">${item.group} • Poll</span>
+                </div>
+                ${item.options.map(o => `
+                  <div class="check-item">
+                    <span>${o.label} ${o.id === best.id ? '<span class="pill">Beste optie</span>' : ""}</span>
+                    <button type="button" class="${o.votes.includes(state.activeMember) ? "active" : ""}" data-poll="${item.id}:${o.id}">Stem (${o.votes.length})</button>
+                  </div>
+                `).join("")}
+                <div class="row" style="margin-top:8px;">
+                  <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
+                  <button type="button" class="primary" data-conf-poll="${item.id}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
+                </div>
+              </div>`;
+          }
+          return `
+            <div class="card">
+              <div class="row" style="justify-content:space-between;">
+                <strong>${item.title}</strong>
+                <span class="pill">${item.group} • 1 datum</span>
+              </div>
+              <div class="muted" style="margin:4px 0 8px;">${item.date} om ${item.time} ${conflicts ? "• Conflict op agenda" : ""}</div>
+              <div class="row">
+                ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.votes[state.activeMember] === st ? "active" : ""}" data-prop="${item.id}:${st}">${st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet"}</button>`).join("")}
+                <button type="button" data-wa="${item.id}">Kopieer WhatsApp</button>
+                <button type="button" class="primary" data-conf-prop="${item.id}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
+              </div>
+            </div>`;
+        }).join("")}
+      `;
+      view.querySelector("#memberSel").onchange = e => { state.activeMember = e.target.value; saveState(); };
+      view.querySelectorAll("[data-prop]").forEach(b => b.onclick = () => {
+        const [id, st] = b.dataset.prop.split(":");
+        state.items.find(x => x.id === id).votes[state.activeMember] = st;
+        saveState();
+      });
+      view.querySelectorAll("[data-att]").forEach(b => b.onclick = () => {
+        const [id, st] = b.dataset.att.split(":");
+        state.items.find(x => x.id === id).attendance[state.activeMember] = st;
+        saveState();
+      });
+      view.querySelectorAll("[data-poll]").forEach(b => b.onclick = () => {
+        const [id, oid] = b.dataset.poll.split(":");
+        const opt = state.items.find(x => x.id === id).options.find(o => o.id === oid);
+        if (opt.votes.includes(state.activeMember)) opt.votes = opt.votes.filter(x => x !== state.activeMember);
+        else opt.votes.push(state.activeMember);
+        saveState();
+      });
+      view.querySelectorAll("[data-conf-prop]").forEach(b => b.onclick = () => {
+        const it = state.items.find(x => x.id === b.dataset.confProp);
+        syncToAgenda(it, it.date, it.time, "Samen • " + it.group);
+        showToast("Toegevoegd aan Agenda");
+        saveState();
+      });
+      view.querySelectorAll("[data-conf-poll]").forEach(b => b.onclick = () => {
+        const it = state.items.find(x => x.id === b.dataset.confPoll);
+        const best = [...it.options].sort((a, b2) => b2.votes.length - a.votes.length)[0];
+        syncToAgenda(it, best.date || state.selectedDate, "13:00", "Poll • " + best.label);
+        showToast("Beste optie in Agenda gezet");
+        saveState();
+      });
+      view.querySelectorAll("[data-conf-tr]").forEach(b => b.onclick = () => {
+        const it = state.items.find(x => x.id === b.dataset.confTr);
+        syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group);
+        showToast("Training in Agenda gezet");
+        saveState();
+      });
+      view.querySelectorAll("[data-wa]").forEach(b => b.onclick = async () => {
+        const it = state.items.find(x => x.id === b.dataset.wa);
+        try {
+          await navigator.clipboard.writeText(whatsappText(it));
+          showToast("WhatsApp-tekst gekopieerd");
+        } catch {
+          showToast("Kopieer niet ondersteund op dit adres");
+        }
+      });
+    }
+
+    const sw = document.getElementById("swatches");
+    ACCENTS.forEach(hex => {
+      const d = document.createElement("button");
+      d.type = "button";
+      d.className = "swatch";
+      d.style.background = hex;
+      d.onclick = () => { state.accent = hex; saveState(); };
+      sw.appendChild(d);
+    });
+    document.getElementById("btnStyle").onclick = () => document.getElementById("styleDrawer").classList.toggle("open");
+    document.getElementById("btnPro").onclick = () => document.getElementById("proDrawer").classList.toggle("open");
+    document.getElementById("btnTheme").onclick = () => { state.light = !state.light; saveState(); };
+    document.getElementById("cardStyle").onchange = e => { state.cardStyle = e.target.value; saveState(); };
+    document.getElementById("densitySel").onchange = e => { state.density = e.target.value; saveState(); };
+    document.getElementById("btnTogglePro").onclick = () => {
+      state.pro = !state.pro;
+      showToast(state.pro ? "Test-Pro aan" : "Test-Pro uit");
+      saveState();
+    };
+
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {});
+      });
+    }
+
+    applyTheme();
+    render();
+  </script>
+</body>
+</html>
