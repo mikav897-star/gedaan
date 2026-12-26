@@ -68,16 +68,18 @@
     h1 { font-size: 1.42rem; letter-spacing: -0.03em; line-height: 1.1; }
     .sub-row { display: flex; align-items: center; gap: 7px; margin-top: 3px; flex-wrap: wrap; }
     .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .status-dot.offline { background: var(--warn); }
     .muted { color: var(--muted); font-size: 0.85rem; }
 
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
-    button, input, select {
+    button, input, select, textarea {
       font: inherit; color: var(--text); background: var(--surface-2);
       border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 9px 13px; outline: none;
     }
-    input:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 68px; }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
     button {
       cursor: pointer; font-weight: 650;
       transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
@@ -184,15 +186,21 @@
       margin-top: 10px; padding: 12px; border-radius: var(--radius-sm);
       background: var(--surface-2); border: 1px solid var(--accent); font-size: 0.85rem;
     }
+    .confirm-box {
+      margin-top: 10px; padding: 12px; border-radius: var(--radius-sm);
+      background: var(--warn-soft); border: 1px solid rgba(245, 158, 11, 0.5); font-size: 0.85rem;
+    }
     .diag-box {
       margin-top: 10px; padding: 9px 12px; border-radius: var(--radius-sm);
       background: var(--surface-2); font-size: 0.8rem; color: var(--muted); word-break: break-word;
     }
+    .preset-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+    .done-text { text-decoration: line-through; opacity: 0.65; }
     .toast {
       position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
       background: var(--surface-elev); border: 1px solid var(--accent); box-shadow: var(--shadow);
       padding: 9px 16px; border-radius: 999px; font-size: 0.88rem; font-weight: 650;
-      display: none; z-index: 50; gap: 10px; align-items: center;
+      display: none; z-index: 50; gap: 10px; align-items: center; max-width: calc(100vw - 24px);
     }
     .toast.show { display: inline-flex; }
     @media (max-width: 580px) {
@@ -212,26 +220,26 @@
         <div>
           <h1>Gedaan?</h1>
           <div class="sub-row">
-            <span class="status-dot"></span>
-            <span class="muted" id="subStatus">Lokaal opgeslagen • Alles-in-1 Test</span>
+            <span class="status-dot" id="onlineDot"></span>
+            <span class="muted" id="subStatus">Lokaal opgeslagen • v2</span>
           </div>
         </div>
       </div>
       <div class="row">
-        <button id="btnStyle" type="button" class="ghost">Stijl</button>
-        <button id="btnSync" type="button" class="ghost">Sync</button>
-        <button id="btnPro" type="button" class="ghost">Pro</button>
+        <button id="btnStyle" type="button" class="ghost" aria-expanded="false">Stijl</button>
+        <button id="btnSync" type="button" class="ghost" aria-expanded="false">Sync</button>
+        <button id="btnPro" type="button" class="ghost" aria-expanded="false">Pro</button>
       </div>
     </header>
 
     <section class="mode-bar">
       <div class="mode-switch" role="tablist" aria-label="Modus">
-        <button type="button" class="mode-btn" id="modeSolo">Persoonlijk</button>
-        <button type="button" class="mode-btn" id="modeFamily">Gezin (test)</button>
+        <button type="button" class="mode-btn" id="modeSolo" role="tab" aria-selected="true">Persoonlijk</button>
+        <button type="button" class="mode-btn" id="modeFamily" role="tab" aria-selected="false">Gezin (test)</button>
       </div>
       <div class="row" id="familyQuickBar" style="display:none;">
         <span class="muted">Profiel:</span>
-        <select id="famProfileSel"></select>
+        <select id="famProfileSel" aria-label="Actief gezinsprofiel"></select>
         <span class="pill role" id="famRoleBadge">Ouder</span>
       </div>
     </section>
@@ -242,20 +250,21 @@
       <div class="kpi"><div class="kpi-label" id="kpi3Label">Samen open</div><div class="kpi-val" id="kpiSamen">0</div></div>
     </section>
 
-    <section class="card drawer" id="styleDrawer">
+    <section class="card drawer" id="styleDrawer" aria-label="Stijl en PWA">
       <div class="card-title">Stijl, kleur &amp; PWA</div>
       <div class="row" style="margin-top:10px;">
         <button id="btnTheme" type="button">Licht / Donker</button>
-        <select id="cardStyle">
+        <select id="cardStyle" aria-label="Kaartstijl">
           <option value="card-rounded">Afgerond</option>
           <option value="card-sharp">Strak</option>
           <option value="card-minimal">Minimaal</option>
         </select>
-        <select id="densitySel">
+        <select id="densitySel" aria-label="Dichtheid">
           <option value="normal">Normaal</option>
           <option value="compact">Compact</option>
         </select>
         <button id="btnManifest" type="button" class="small">Download manifest.json</button>
+        <button id="btnSwSnippet" type="button" class="small">Download sw.js</button>
       </div>
       <div class="swatches" id="swatches"></div>
       <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
@@ -264,14 +273,16 @@
       </div>
     </section>
 
-    <section class="card drawer" id="syncDrawer">
+    <section class="card drawer" id="syncDrawer" aria-label="Sync, back-up en diagnose">
       <div class="card-title">Agenda-sync, back-up &amp; diagnose</div>
       <div class="grid-form">
-        <select id="syncMode">
+        <select id="syncMode" aria-label="Sync-modus">
           <option value="ics">Modus: .ics bestand (lokaal)</option>
           <option value="webhook">Modus: Webhook / API</option>
         </select>
         <input id="webhookUrl" placeholder="Optionele webhook URL (https://...)" />
+        <input id="webhookToken" type="password" placeholder="Optionele Bearer token (optioneel)" />
+        <button type="button" id="btnNotifyPerm">Meldingen activeren</button>
         <button class="primary" id="btnFlushQueue" type="button">Verwerk wachtrij</button>
         <button id="btnClearQueue" type="button">Wis wachtrij</button>
         <button id="btnExportJson" type="button">Exporteer JSON</button>
@@ -281,12 +292,13 @@
         </label>
         <button class="danger full" id="btnResetSw" type="button">Cache &amp; Service Worker opruimen</button>
       </div>
+      <div id="confirmBoxArea"></div>
       <div id="importPreview"></div>
       <div class="muted" id="syncQueueSummary" style="margin-top:10px;"></div>
       <div class="diag-box" id="diagBox">Diagnose laden...</div>
     </section>
 
-    <section class="card drawer" id="proDrawer">
+    <section class="card drawer" id="proDrawer" aria-label="Gedaan Pro">
       <div class="card-title">Gedaan? Pro (voorbeeld)</div>
       <p class="muted" style="margin-top:5px;">Onbeperkte groepen, herhalende agenda-items, tijd-conflictcheck en back-up.</p>
       <div class="row" style="margin-top:10px;">
@@ -297,14 +309,16 @@
     <div class="sections-wrap" id="sectionsWrap"></div>
   </div>
 
-  <div class="toast" id="toast">
+  <div class="toast" id="toast" role="status" aria-live="polite">
     <span id="toastMsg"></span>
     <button type="button" class="small" id="toastUndo" style="display:none;">Ongedaan</button>
   </div>
 
   <script>
     (function() {
-      var STORAGE_KEY = "gedaan_pwa_v9_allinone";
+      var SCHEMA_VERSION = 5;
+      var STORAGE_KEY = "gedaan_pwa_v5_clean";
+      var LEGACY_KEYS = ["gedaan_pwa_v4_clean", "gedaan_pwa_v3_clean", "gedaan_pwa_v2_clean", "gedaan_pwa_v9_allinone"];
       var ACCENTS = ["#10b981", "#0ea5e9", "#6366f1", "#f97316", "#ec4899", "#64748b"];
       var MONTHS = ["Januari", "Februari", "Maart", "April", "Mei", "Juni", "Juli", "Augustus", "September", "Oktober", "November", "December"];
       var DOW = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
@@ -335,12 +349,17 @@
         updateDiag();
       });
 
+      window.addEventListener("online", function() { updateOnlineIndicator(); updateDiag(); });
+      window.addEventListener("offline", function() { updateOnlineIndicator(); updateDiag(); });
+
       var defaultState = {
+        schemaVersion: SCHEMA_VERSION,
         mode: "solo",
         lastDayReset: todayStr,
         tab: "vandaag",
         onlyOpen: false,
         habitFilter: "Alles",
+        habitSearch: "",
         accent: "#10b981",
         light: false,
         cardStyle: "card-rounded",
@@ -356,22 +375,24 @@
         editingAgendaId: null,
         editingHabitId: null,
         createKind: "proposal",
-        syncConfig: { mode: "ics", webhookUrl: "" },
+        samenGroupFilter: "Alles",
+        samenCollapsedIds: {},
+        syncConfig: { mode: "ics", webhookUrl: "", webhookToken: "", retries: 0, lastExportDate: "" },
         pendingCalendarSync: [],
         habits: [
-          { id: "h1", title: "Deur op slot", cadence: "Dagelijks", category: "Thuis", priority: "Hoog", doneAt: "08:12", streak: 4 },
-          { id: "h2", title: "Vitamines gepakt", cadence: "Dagelijks", category: "Gezond", priority: "Normaal", doneAt: "", streak: 2 },
-          { id: "h3", title: "Planten water geven", cadence: "Elke 14 dagen", category: "Thuis", priority: "Laag", doneAt: "", streak: 1 }
+          { id: "h1", title: "Deur op slot", cadence: "Dagelijks", category: "Thuis", priority: "Hoog", reminderTime: "22:30", doneAt: "08:12", streak: 4 },
+          { id: "h2", title: "Vitamines gepakt", cadence: "Dagelijks", category: "Gezond", priority: "Normaal", reminderTime: "08:00", doneAt: "", streak: 2 },
+          { id: "h3", title: "Planten water geven", cadence: "Elke 14 dagen", category: "Thuis", priority: "Laag", reminderTime: "", doneAt: "", streak: 1 }
         ],
         agenda: [
-          { id: "a1", uid: "gedaan-a1@local", sequence: 0, date: todayStr, time: "18:30", durationMin: 60, repeat: "none", location: "", title: "Etentje voorbereiden", tag: "Eigen", source: "local" }
+          { id: "a1", uid: "gedaan-a1@local", sequence: 0, date: todayStr, time: "18:30", durationMin: 60, travelMin: 15, repeat: "none", location: "", title: "Etentje voorbereiden", tag: "Eigen", source: "local" }
         ],
         items: [
           { id: "i1", kind: "proposal", group: "Familie", deadline: addDaysStr(todayStr, 3), title: "Etentje bij De Boer", date: todayStr, time: "19:00", location: "Restaurant De Boer", votes: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "yes" }, confirmed: false },
           { id: "i2", kind: "poll", group: "Vrienden", deadline: addDaysStr(todayStr, 7), title: "Weekendje weg prikken", options: [
-            { id: "o1", label: "Za 14 nov", date: "2026-11-14", votes: ["Jij", "Sanne"] },
-            { id: "o2", label: "Zo 15 nov", date: "2026-11-15", votes: ["Jij", "Bram", "Lisa"] },
-            { id: "o3", label: "Za 21 nov", date: "2026-11-21", votes: ["Sanne"] }
+            { id: "o1", label: "Za 14 nov", date: "2026-11-14", time: "13:00", votes: ["Jij", "Sanne"] },
+            { id: "o2", label: "Zo 15 nov", date: "2026-11-15", time: "13:00", votes: ["Jij", "Bram", "Lisa"] },
+            { id: "o3", label: "Za 21 nov", date: "2026-11-21", time: "13:00", votes: ["Sanne"] }
           ], confirmed: false },
           { id: "i3", kind: "training", group: "Zaterdag 1", deadline: addDaysStr(todayStr, 2), title: "Dinsdagtraining", date: todayStr, gatherTime: "18:45", startTime: "19:30", location: "Veld 2", minAttendees: 3, attendance: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "yes" }, confirmed: false }
         ],
@@ -390,13 +411,18 @@
             { id: "c3", title: "Boodschappenlijst checken", assignee: "Ouder 1", cadence: "Dagelijks", kind: "Ouder", done: true, streak: 5 },
             { id: "c4", title: "Kliko aan de weg zetten", assignee: "Ouder 2", cadence: "Wekelijks", kind: "Klusje", done: false, streak: 1 }
           ],
+          groceries: [
+            { id: "g1", title: "Melk", qty: "2 pakken", done: false },
+            { id: "g2", title: "Brood", qty: "1 heel", done: false },
+            { id: "g3", title: "Fruit", qty: "1 schaal", done: true }
+          ],
           homework: [
             { id: "hw1", subject: "Wiskunde", task: "Hoofdstuk 4 som 1 t/m 12", child: "Kind 1", due: addDaysStr(todayStr, 2), status: "Bezig" },
             { id: "hw2", subject: "Lezen", task: "20 minuten hardop lezen", child: "Kind 2", due: addDaysStr(todayStr, 1), status: "Open" }
           ],
           rides: [
-            { id: "r1", date: todayStr, time: "17:45", title: "Voetbaltraining", type: "Halen & brengen", driver: "Ouder 1", child: "Kind 1", gear: "Voetbalschoenen + bidon", confirmed: false },
-            { id: "r2", date: addDaysStr(todayStr, 1), time: "15:15", title: "Muziekles", type: "Brengen", driver: "Nog niemand", child: "Kind 2", gear: "Gitaar + mapje", confirmed: false }
+            { id: "r1", date: todayStr, time: "17:45", title: "Voetbaltraining", type: "Halen & brengen", driver: "Ouder 1", child: "Kind 1", gear: "Voetbalschoenen + bidon", gearItems: [{ label: "Voetbalschoenen", done: false }, { label: "Bidon", done: false }], note: "", confirmed: false },
+            { id: "r2", date: addDaysStr(todayStr, 1), time: "15:15", title: "Muziekles", type: "Brengen", driver: "Nog niemand", child: "Kind 2", gear: "Gitaar + mapje", gearItems: [{ label: "Gitaar", done: false }, { label: "Mapje", done: false }], note: "", confirmed: false }
           ],
           polls: [
             { id: "fp1", title: "Avondeten woensdag", options: [
@@ -404,69 +430,104 @@
               { label: "Zelfgemaakte pizza", votes: ["Kind 2"] },
               { label: "Kip + groenten", votes: ["Ouder 2"] }
             ]}
-          ]
+          ],
+          checkIns: [],
+          pendingParentApprovals: []
         }
       };
 
       function cloneDefault() { return JSON.parse(JSON.stringify(defaultState)); }
 
+      function validateAndNormalize(rawObj) {
+        var base = cloneDefault();
+        if (!rawObj || typeof rawObj !== "object") return { ok: false, state: base, reason: "Leeg of ongeldig object" };
+        var p = rawObj;
+        var members = Array.isArray(p.members) && p.members.length
+          ? p.members.map(function(m) { return String(m || "").trim(); }).filter(Boolean)
+          : base.members;
+        if (!members.length) members = base.members;
+        var fam = p.family && typeof p.family === "object" ? p.family : {};
+        var profiles = Array.isArray(fam.profiles) && fam.profiles.length
+          ? fam.profiles.filter(function(x) { return x && typeof x.name === "string" && x.name.trim(); })
+          : base.family.profiles;
+        if (!profiles.length) profiles = base.family.profiles;
+
+        var st = {
+          schemaVersion: SCHEMA_VERSION,
+          mode: p.mode === "family" ? "family" : "solo",
+          lastDayReset: typeof p.lastDayReset === "string" ? p.lastDayReset : todayStr,
+          tab: typeof p.tab === "string" ? p.tab : base.tab,
+          onlyOpen: !!p.onlyOpen,
+          habitFilter: typeof p.habitFilter === "string" ? p.habitFilter : "Alles",
+          habitSearch: typeof p.habitSearch === "string" ? p.habitSearch : "",
+          accent: typeof p.accent === "string" && /^#[0-9a-fA-F]{6}$/.test(p.accent) ? p.accent : base.accent,
+          light: !!p.light,
+          cardStyle: ["card-rounded", "card-sharp", "card-minimal"].indexOf(p.cardStyle) >= 0 ? p.cardStyle : base.cardStyle,
+          density: ["normal", "compact"].indexOf(p.density) >= 0 ? p.density : base.density,
+          pro: !!p.pro,
+          members: members,
+          activeMember: members.indexOf(p.activeMember) >= 0 ? p.activeMember : members[0],
+          selectedDate: typeof p.selectedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p.selectedDate) ? p.selectedDate : todayStr,
+          calYear: typeof p.calYear === "number" ? p.calYear : base.calYear,
+          calMonth: typeof p.calMonth === "number" && p.calMonth >= 0 && p.calMonth <= 11 ? p.calMonth : base.calMonth,
+          calCollapsed: !!p.calCollapsed,
+          sectionOrder: Array.isArray(p.sectionOrder) && p.sectionOrder.length === 2 ? p.sectionOrder : base.sectionOrder,
+          editingAgendaId: p.editingAgendaId || null,
+          editingHabitId: p.editingHabitId || null,
+          createKind: ["proposal", "poll", "training"].indexOf(p.createKind) >= 0 ? p.createKind : "proposal",
+          samenGroupFilter: typeof p.samenGroupFilter === "string" ? p.samenGroupFilter : "Alles",
+          samenCollapsedIds: p.samenCollapsedIds && typeof p.samenCollapsedIds === "object" ? p.samenCollapsedIds : {},
+          syncConfig: {
+            mode: (p.syncConfig && p.syncConfig.mode === "webhook") ? "webhook" : "ics",
+            webhookUrl: (p.syncConfig && typeof p.syncConfig.webhookUrl === "string") ? p.syncConfig.webhookUrl : "",
+            webhookToken: (p.syncConfig && typeof p.syncConfig.webhookToken === "string") ? p.syncConfig.webhookToken : "",
+            retries: (p.syncConfig && Number(p.syncConfig.retries)) || 0
+          },
+          pendingCalendarSync: Array.isArray(p.pendingCalendarSync) ? p.pendingCalendarSync : [],
+          habits: Array.isArray(p.habits) ? p.habits.filter(function(h) { return h && h.title; }) : base.habits,
+          agenda: Array.isArray(p.agenda) ? p.agenda.filter(function(a) { return a && a.title && a.date; }) : base.agenda,
+          items: Array.isArray(p.items) ? p.items.filter(function(i) { return i && i.title; }) : base.items,
+          family: {
+            profiles: profiles,
+            activeProfileId: profiles.some(function(x) { return x.id === fam.activeProfileId; }) ? fam.activeProfileId : profiles[0].id,
+            choreFilter: typeof fam.choreFilter === "string" ? fam.choreFilter : "Alles",
+            chores: Array.isArray(fam.chores) ? fam.chores.filter(function(c) { return c && c.title; }) : base.family.chores,
+            groceries: Array.isArray(fam.groceries) ? fam.groceries.filter(function(g) { return g && g.title; }) : base.family.groceries,
+            homework: Array.isArray(fam.homework) ? fam.homework.filter(function(h) { return h && (h.subject || h.task); }) : base.family.homework,
+            rides: Array.isArray(fam.rides) ? fam.rides.filter(function(r) { return r && r.title; }).map(function(r) {
+              var items = Array.isArray(r.gearItems) ? r.gearItems : (r.gear ? String(r.gear).split("+").map(function(s) { return { label: s.trim(), done: false }; }).filter(function(x) { return x.label; }) : []);
+              return Object.assign({}, r, { travelMin: Number(r.travelMin) || 0, gearItems: items });
+            }) : base.family.rides,
+            polls: Array.isArray(fam.polls) ? fam.polls.filter(function(pl) { return pl && pl.title && Array.isArray(pl.options); }) : base.family.polls,
+            checkIns: Array.isArray(fam.checkIns) ? fam.checkIns.filter(function(ci) { return ci && ci.profileId && ci.type; }) : [],
+            pendingParentApprovals: Array.isArray(fam.pendingParentApprovals) ? fam.pendingParentApprovals.filter(function(pa) { return pa && pa.checkInId; }) : []
+          }
+        };
+
+        if (st.mode === "solo" && ["klusjes", "huiswerk", "ritten", "gezins-samen"].indexOf(st.tab) >= 0) st.tab = "vandaag";
+        if (st.mode === "family" && ["vandaag", "agenda", "samen"].indexOf(st.tab) >= 0) st.tab = "klusjes";
+
+        if (st.lastDayReset !== todayStr) {
+          st.habits.forEach(function(h) { h.doneAt = ""; });
+          st.family.chores.forEach(function(c) { if (c.cadence === "Dagelijks") c.done = false; });
+          st.lastDayReset = todayStr;
+          st.selectedDate = todayStr;
+        }
+        return { ok: true, state: st };
+      }
+
       function loadState() {
         try {
           var raw = localStorage.getItem(STORAGE_KEY);
-          if (!raw) return cloneDefault();
-          var p = JSON.parse(raw);
-          var base = cloneDefault();
-          var members = Array.isArray(p.members) && p.members.length ? p.members : base.members;
-          var fam = p.family || {};
-          var profiles = Array.isArray(fam.profiles) && fam.profiles.length ? fam.profiles : base.family.profiles;
-          var st = {
-            mode: p.mode === "family" ? "family" : "solo",
-            lastDayReset: p.lastDayReset || todayStr,
-            tab: p.tab || base.tab,
-            onlyOpen: !!p.onlyOpen,
-            habitFilter: p.habitFilter || "Alles",
-            accent: p.accent || base.accent,
-            light: !!p.light,
-            cardStyle: p.cardStyle || base.cardStyle,
-            density: p.density || base.density,
-            pro: !!p.pro,
-            members: members,
-            activeMember: members.indexOf(p.activeMember) >= 0 ? p.activeMember : members[0],
-            selectedDate: p.selectedDate || base.selectedDate,
-            calYear: typeof p.calYear === "number" ? p.calYear : base.calYear,
-            calMonth: typeof p.calMonth === "number" ? p.calMonth : base.calMonth,
-            calCollapsed: !!p.calCollapsed,
-            sectionOrder: Array.isArray(p.sectionOrder) && p.sectionOrder.length === 2 ? p.sectionOrder : base.sectionOrder,
-            editingAgendaId: p.editingAgendaId || null,
-            editingHabitId: p.editingHabitId || null,
-            createKind: p.createKind || "proposal",
-            syncConfig: {
-              mode: (p.syncConfig && p.syncConfig.mode) || "ics",
-              webhookUrl: (p.syncConfig && p.syncConfig.webhookUrl) || ""
-            },
-            pendingCalendarSync: Array.isArray(p.pendingCalendarSync) ? p.pendingCalendarSync : [],
-            habits: Array.isArray(p.habits) ? p.habits : base.habits,
-            agenda: Array.isArray(p.agenda) ? p.agenda : base.agenda,
-            items: Array.isArray(p.items) ? p.items : base.items,
-            family: {
-              profiles: profiles,
-              activeProfileId: profiles.some(function(x) { return x.id === fam.activeProfileId; }) ? fam.activeProfileId : profiles[0].id,
-              choreFilter: fam.choreFilter || "Alles",
-              chores: Array.isArray(fam.chores) ? fam.chores : base.family.chores,
-              homework: Array.isArray(fam.homework) ? fam.homework : base.family.homework,
-              rides: Array.isArray(fam.rides) ? fam.rides : base.family.rides,
-              polls: Array.isArray(fam.polls) ? fam.polls : base.family.polls
+          if (!raw) {
+            for (var i = 0; i < LEGACY_KEYS.length; i++) {
+              var leg = localStorage.getItem(LEGACY_KEYS[i]);
+              if (leg) { raw = leg; break; }
             }
-          };
-          if (st.mode === "solo" && ["klusjes", "huiswerk", "ritten", "gezins-samen"].indexOf(st.tab) >= 0) st.tab = "vandaag";
-          if (st.mode === "family" && ["vandaag", "agenda", "samen"].indexOf(st.tab) >= 0) st.tab = "klusjes";
-          if (st.lastDayReset !== todayStr) {
-            st.habits.forEach(function(h) { h.doneAt = ""; });
-            st.family.chores.forEach(function(c) { if (c.cadence === "Dagelijks") c.done = false; });
-            st.lastDayReset = todayStr;
-            st.selectedDate = todayStr;
           }
-          return st;
+          if (!raw) return cloneDefault();
+          var res = validateAndNormalize(JSON.parse(raw));
+          return res.state;
         } catch (err) {
           return cloneDefault();
         }
@@ -510,6 +571,15 @@
         } catch (err) {}
       };
 
+      function showConfirm(message, onConfirm) {
+        var area = document.getElementById("confirmBoxArea");
+        if (!area) return;
+        area.innerHTML = '<div class="confirm-box"><strong>Bevestigen:</strong> ' + escapeHtml(message) +
+          '<div class="row" style="margin-top:8px;"><button type="button" class="small danger" id="confirmYes">Ja, doorgaan</button><button type="button" class="small" id="confirmNo">Annuleren</button></div></div>';
+        document.getElementById("confirmYes").onclick = function() { area.innerHTML = ""; onConfirm(); };
+        document.getElementById("confirmNo").onclick = function() { area.innerHTML = ""; };
+      }
+
       function escapeHtml(str) {
         return String(str || "")
           .split("&").join("&amp;").split("<").join("&lt;").split(">").join("&gt;").split('"').join("&quot;");
@@ -548,17 +618,26 @@
         return list;
       }
 
-      function hasTimeOverlap(list, ev) {
-        var s1 = timeToMin(ev.time);
-        var e1 = s1 + (Number(ev.durationMin) || 60);
-        for (var i = 0; i < list.length; i++) {
-          var other = list[i];
-          if (other.id === ev.id) continue;
-          var s2 = timeToMin(other.time);
-          var e2 = s2 + (Number(other.durationMin) || 60);
-          if (s1 < e2 && s2 < e1) return true;
-        }
-        return false;
+      function minToTime(m) {
+        var norm = ((Number(m) % 1440) + 1440) % 1440;
+        return String(Math.floor(norm / 60)).padStart(2, "0") + ":" + String(norm % 60).padStart(2, "0");
+      }
+
+      function getDepartureTime(ev) {
+        var travel = Number(ev.travelMin) || 0;
+        if (!travel) return "";
+        return minToTime(timeToMin(ev.time) - travel);
+      }
+
+      function getConflictingEvents(list, ev) {
+        var s1 = timeToMin(ev.time) - (Number(ev.travelMin) || 0);
+        var e1 = timeToMin(ev.time) + (Number(ev.durationMin) || 60);
+        return list.filter(function(other) {
+          if (other.id === ev.id) return false;
+          var s2 = timeToMin(other.time) - (Number(other.travelMin) || 0);
+          var e2 = timeToMin(other.time) + (Number(other.durationMin) || 60);
+          return s1 < e2 && s2 < e1;
+        });
       }
 
       function buildIcsEvent(ev) {
@@ -567,8 +646,10 @@
         var hh = String(tParts[0] || "19").padStart(2, "0");
         var mm = String(tParts[1] || "00").padStart(2, "0");
         var dur = Number(ev.durationMin) || 60;
-        var endTotal = Number(hh) * 60 + Number(mm) + dur;
-        var endH = String(Math.floor(endTotal / 60) % 24).padStart(2, "0");
+        var startTotal = Number(hh) * 60 + Number(mm);
+        var endTotal = startTotal + dur;
+        var endDateStr = addDaysStr(ev.date || todayStr, Math.floor(endTotal / 1440)).split("-").join("");
+        var endH = String(Math.floor((endTotal % 1440) / 60)).padStart(2, "0");
         var endM = String(endTotal % 60).padStart(2, "0");
         var nowStamp = new Date().toISOString().split("-").join("").split(":").join("").slice(0, 15) + "Z";
         var lines = [
@@ -576,7 +657,7 @@
           "UID:" + escapeIcs(ev.uid || (ev.id + "@gedaan.app")),
           "DTSTAMP:" + nowStamp,
           "DTSTART:" + dClean + "T" + hh + mm + "00",
-          "DTEND:" + dClean + "T" + endH + endM + "00",
+          "DTEND:" + endDateStr + "T" + endH + endM + "00",
           "SEQUENCE:" + Number(ev.sequence || 0),
           "SUMMARY:" + escapeIcs(ev.title || "Afspraak")
         ];
@@ -672,17 +753,51 @@
         return { total: incoming.length, added: added };
       }
 
+      function updateOnlineIndicator() {
+        var dot = document.getElementById("onlineDot");
+        if (dot) dot.classList.toggle("offline", !navigator.onLine);
+      }
+
+      function notifyFamilyEvent(title, body) {
+        if (typeof Notification !== "undefined" && Notification.permission === "granted") {
+          try { new Notification(title, { body: body }); } catch (err) {}
+        }
+      }
+
+      function captureOneShotLocation(callback) {
+        if (!navigator.geolocation || !navigator.geolocation.getCurrentPosition) {
+          callback(null, "GPS niet beschikbaar op dit apparaat");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          function(pos) {
+            callback({
+              lat: Number(pos.coords.latitude.toFixed(5)),
+              lng: Number(pos.coords.longitude.toFixed(5)),
+              accuracy: Math.round(pos.coords.accuracy || 0),
+              capturedAt: new Date().toISOString()
+            }, "");
+          },
+          function(err) {
+            var msg = err && err.code === 1 ? "Locatie geweigerd" : "Locatie niet opgehaald";
+            callback(null, msg);
+          },
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+        );
+      }
+
       function updateDiag() {
         var el = document.getElementById("diagBox");
         if (!el) return;
         var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
-        var swInfo = "geen";
+        var notif = typeof Notification !== "undefined" ? Notification.permission : "n/a";
+        var baseLine = "Schema: v" + SCHEMA_VERSION + " • PWA: " + (standalone ? "standalone" : "browser") + " • Online: " + (navigator.onLine ? "ja" : "nee") + " • Meldingen: " + notif + " • Fout: " + (lastError || "geen");
+        el.textContent = baseLine;
         if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
           navigator.serviceWorker.getRegistrations().then(function(regs) {
-            el.textContent = "PWA: " + (standalone ? "standalone" : "browser") + " • SW: " + regs.length + " • Online: " + (navigator.onLine ? "ja" : "nee") + " • Fout: " + (lastError || "geen");
+            el.textContent = "Schema: v" + SCHEMA_VERSION + " • PWA: " + (standalone ? "standalone" : "browser") + " • SW: " + regs.length + " • Online: " + (navigator.onLine ? "ja" : "nee") + " • Meldingen: " + notif + " • Fout: " + (lastError || "geen");
           }).catch(function() {});
         }
-        el.textContent = "PWA: " + (standalone ? "standalone" : "browser") + " • SW: " + swInfo + " • Online: " + (navigator.onLine ? "ja" : "nee") + " • Fout: " + (lastError || "geen");
       }
 
       function updateKpis() {
@@ -725,8 +840,8 @@
         var ms = document.getElementById("modeSolo");
         var mf = document.getElementById("modeFamily");
         var fqb = document.getElementById("familyQuickBar");
-        if (ms) ms.classList.toggle("active", state.mode === "solo");
-        if (mf) mf.classList.toggle("active", state.mode === "family");
+        if (ms) { ms.classList.toggle("active", state.mode === "solo"); ms.setAttribute("aria-selected", String(state.mode === "solo")); }
+        if (mf) { mf.classList.toggle("active", state.mode === "family"); mf.setAttribute("aria-selected", String(state.mode === "family")); }
         if (fqb) fqb.style.display = state.mode === "family" ? "flex" : "none";
 
         var fsel = document.getElementById("famProfileSel");
@@ -744,6 +859,8 @@
         setVal("densitySel", state.density);
         setVal("syncMode", state.syncConfig.mode);
         setVal("webhookUrl", state.syncConfig.webhookUrl);
+        setVal("webhookToken", state.syncConfig.webhookToken);
+
         var sub = document.getElementById("subStatus");
         if (sub) {
           var qCount = state.pendingCalendarSync.length;
@@ -755,6 +872,7 @@
             ? ("Wachtrij (" + state.pendingCalendarSync.length + "): " + state.pendingCalendarSync.slice(-3).map(function(q) { return q.action + " (" + q.status + ")"; }).join(" • "))
             : "Geen openstaande sync-items.";
         }
+        updateOnlineIndicator();
         renderOrderControls();
         updateKpis();
         updateDiag();
@@ -790,7 +908,7 @@
       function dateHasConflict(ds) {
         var evs = getAgendaForDate(ds);
         if (evs.length > 1) return true;
-        for (var i = 0; i < evs.length; i++) if (hasTimeOverlap(evs, evs[i])) return true;
+        for (var i = 0; i < evs.length; i++) if (getConflictingEvents(evs, evs[i]).length > 0) return true;
         return false;
       }
 
@@ -826,9 +944,9 @@
 
         card.innerHTML =
           '<div class="cal-head"><strong class="card-title">' + MONTHS[m] + ' ' + y + '</strong><div class="row">' +
-          '<button type="button" class="small" id="calPrev">‹</button>' +
+          '<button type="button" class="small" id="calPrev" aria-label="Vorige maand">‹</button>' +
           '<button type="button" class="small" id="calToday">Vandaag</button>' +
-          '<button type="button" class="small" id="calNext">›</button>' +
+          '<button type="button" class="small" id="calNext" aria-label="Volgende maand">›</button>' +
           '<button type="button" class="small" id="calToggle">' + (state.calCollapsed ? "Uit" : "In") + '</button>' +
           '</div></div>' +
           (state.calCollapsed
@@ -846,14 +964,14 @@
         return card;
       }
 
-      function syncToAgenda(item, labelDate, labelTime, extraTag, locationStr) {
+      function syncToAgenda(item, labelDate, labelTime, extraTag, locationStr, durationMin) {
         var idx = state.agenda.findIndex(function(e) { return e.sourceId === item.id; });
         var prevSeq = idx >= 0 ? Number(state.agenda[idx].sequence || 0) : -1;
         var entry = {
           id: idx >= 0 ? state.agenda[idx].id : "a_" + Date.now(),
           uid: idx >= 0 ? state.agenda[idx].uid : ("gedaan-" + item.id + "@local"),
           sequence: prevSeq + 1, sourceId: item.id, date: labelDate, time: labelTime || "19:00",
-          durationMin: 60, repeat: "none", location: locationStr || item.location || "",
+          durationMin: Number(durationMin) || 60, repeat: "none", location: locationStr || item.location || "",
           title: item.title, tag: extraTag || item.group, source: "samen"
         };
         if (idx >= 0) state.agenda[idx] = entry; else state.agenda.push(entry);
@@ -876,18 +994,18 @@
         var wrap = document.createElement("div");
         if (state.mode === "family") {
           wrap.innerHTML =
-            '<nav class="tabs four" style="margin-bottom:var(--gap);">' +
-            '<button class="tab ' + (state.tab === "klusjes" ? "active" : "") + '" type="button" data-tab="klusjes">Klusjes</button>' +
-            '<button class="tab ' + (state.tab === "huiswerk" ? "active" : "") + '" type="button" data-tab="huiswerk">Huiswerk</button>' +
-            '<button class="tab ' + (state.tab === "ritten" ? "active" : "") + '" type="button" data-tab="ritten">Hobby &amp; Ritten</button>' +
-            '<button class="tab ' + (state.tab === "gezins-samen" ? "active" : "") + '" type="button" data-tab="gezins-samen">Gezins-Samen</button>' +
+            '<nav class="tabs four" style="margin-bottom:var(--gap);" role="tablist" aria-label="Gezinstabs">' +
+            '<button class="tab ' + (state.tab === "klusjes" ? "active" : "") + '" type="button" role="tab" aria-selected="' + (state.tab === "klusjes") + '" data-tab="klusjes">Klusjes</button>' +
+            '<button class="tab ' + (state.tab === "huiswerk" ? "active" : "") + '" type="button" role="tab" aria-selected="' + (state.tab === "huiswerk") + '" data-tab="huiswerk">Huiswerk</button>' +
+            '<button class="tab ' + (state.tab === "ritten" ? "active" : "") + '" type="button" role="tab" aria-selected="' + (state.tab === "ritten") + '" data-tab="ritten">Hobby &amp; Ritten</button>' +
+            '<button class="tab ' + (state.tab === "gezins-samen" ? "active" : "") + '" type="button" role="tab" aria-selected="' + (state.tab === "gezins-samen") + '" data-tab="gezins-samen">Gezins-Samen</button>' +
             '</nav><main id="view"></main>';
         } else {
           wrap.innerHTML =
-            '<nav class="tabs" style="margin-bottom:var(--gap);">' +
-            '<button class="tab ' + (state.tab === "vandaag" ? "active" : "") + '" type="button" data-tab="vandaag">Vandaag</button>' +
-            '<button class="tab ' + (state.tab === "agenda" ? "active" : "") + '" type="button" data-tab="agenda">Agenda</button>' +
-            '<button class="tab ' + (state.tab === "samen" ? "active" : "") + '" type="button" data-tab="samen">Samen</button>' +
+            '<nav class="tabs" style="margin-bottom:var(--gap);" role="tablist" aria-label="Persoonlijke tabs">' +
+            '<button class="tab ' + (state.tab === "vandaag" ? "active" : "") + '" type="button" role="tab" aria-selected="' + (state.tab === "vandaag") + '" data-tab="vandaag">Vandaag</button>' +
+            '<button class="tab ' + (state.tab === "agenda" ? "active" : "") + '" type="button" role="tab" aria-selected="' + (state.tab === "agenda") + '" data-tab="agenda">Agenda</button>' +
+            '<button class="tab ' + (state.tab === "samen" ? "active" : "") + '" type="button" role="tab" aria-selected="' + (state.tab === "samen") + '" data-tab="samen">Samen</button>' +
             '</nav><main id="view"></main>';
         }
         wrap.querySelectorAll(".tab").forEach(function(t) { t.onclick = function() { state.tab = t.dataset.tab; saveState(); }; });
@@ -926,16 +1044,28 @@
           return true;
         });
 
-        view.innerHTML =
+        var grocDone = state.family.groceries.filter(function(g) { return g.done; }).length;
+
+        var lastExp = (state.syncConfig && state.syncConfig.lastExportDate) || "";
+        var needsBackup = !lastExp || (new Date(todayStr) - new Date(lastExp)) / 86400000 >= 7;
+        var backupBanner = needsBackup ? '<div class="confirm-box" style="margin-bottom:var(--gap);"><strong>Back-up tip:</strong> Je hebt al ' + (lastExp ? ('sinds ' + escapeHtml(lastExp)) : 'nog nooit') + ' een JSON-export gemaakt. <button type="button" class="small primary" id="vandaagBackupBtn">Exporteer nu</button></div>' : '';
+        view.innerHTML = backupBanner +
           '<div class="card" style="margin-bottom:var(--gap);">' +
           '<div class="between"><strong class="card-title">Gezins-klusjes: ' + doneCount + '/' + state.family.chores.length + ' (' + pct + '%)</strong><button type="button" class="small" id="resetChores">Reset dagklusjes</button></div>' +
           '<div class="row" style="margin-top:8px;">' + filters.map(function(f) { return '<button type="button" class="small ' + (state.family.choreFilter === f ? "active" : "") + '" data-cf="' + f + '">' + f + '</button>'; }).join("") + '</div>' +
           '<div class="bar"><div style="width:' + pct + '%"></div></div>' +
           (list.map(function(c) {
-            return '<div class="check-item"><div style="flex:1;min-width:180px;"><div class="row"><strong>' + escapeHtml(c.title) + '</strong><span class="pill">' + escapeHtml(c.assignee) + '</span><span class="pill streak">🔥 ' + Number(c.streak || 0) + '</span></div><div class="muted">' + escapeHtml(c.cadence) + ' • ' + escapeHtml(c.kind) + '</div></div>' +
+            return '<div class="check-item"><div style="flex:1;min-width:180px;"><div class="row"><strong class="' + (c.done ? "done-text" : "") + '">' + escapeHtml(c.title) + '</strong><span class="pill">' + escapeHtml(c.assignee) + '</span><span class="pill streak">🔥 ' + Number(c.streak || 0) + '</span></div><div class="muted">' + escapeHtml(c.cadence) + ' • ' + escapeHtml(c.kind) + '</div></div>' +
               '<div class="row"><button type="button" class="' + (c.done ? "active" : "primary") + '" data-chore="' + escapeHtml(c.id) + '">' + (c.done ? "Klaar" : "Afvinken") + '</button><button type="button" class="small danger" data-del-c="' + escapeHtml(c.id) + '">×</button></div></div>';
           }).join("") || '<div class="muted">Geen taken in dit filter.</div>') +
           '</div>' +
+          '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">Boodschappenlijst (' + grocDone + '/' + state.family.groceries.length + ')</strong><button type="button" class="small" id="clearDoneGroc">Verwijder afgevinkt</button></div>' +
+          '<div style="margin-top:8px;">' +
+          (state.family.groceries.map(function(g) {
+            return '<div class="check-item"><div class="row"><strong class="' + (g.done ? "done-text" : "") + '">' + escapeHtml(g.title) + '</strong>' + (g.qty ? '<span class="muted">' + escapeHtml(g.qty) + '</span>' : '') + '</div>' +
+              '<div class="row"><button type="button" class="small ' + (g.done ? "active" : "primary") + '" data-groc="' + escapeHtml(g.id) + '">' + (g.done ? "In mandje" : "Pakken") + '</button><button type="button" class="small danger" data-del-groc="' + escapeHtml(g.id) + '">×</button></div></div>';
+          }).join("") || '<div class="muted">Lijst is leeg.</div>') +
+          '</div><div class="grid-form"><input id="grocTitle" placeholder="Nieuw product (bijv. Eieren)" /><input id="grocQty" placeholder="Aantal (bijv. 6 stuks)" /><button type="button" class="primary full" id="addGroc">Op lijst zetten</button></div></div>' +
           '<div class="card"><strong class="card-title">Nieuw klusje of ouder-taak</strong><div class="grid-form">' +
           '<input id="chTitle" placeholder="Bijv. Tafel dekken" />' +
           '<select id="chAssignee">' + state.family.profiles.map(function(p) { return '<option>' + escapeHtml(p.name) + '</option>'; }).join("") + '</select>' +
@@ -954,11 +1084,24 @@
           };
         });
         view.querySelectorAll("[data-del-c]").forEach(function(b) { b.onclick = function() { armUndo("Klusje verwijderd"); state.family.chores = state.family.chores.filter(function(x) { return x.id !== b.dataset.delC; }); saveState(); }; });
+        view.querySelectorAll("[data-groc]").forEach(function(b) {
+          b.onclick = function() { var g = state.family.groceries.find(function(x) { return x.id === b.dataset.groc; }); if (g) { g.done = !g.done; saveState(); } };
+        });
+        view.querySelectorAll("[data-del-groc]").forEach(function(b) {
+          b.onclick = function() { armUndo("Product verwijderd"); state.family.groceries = state.family.groceries.filter(function(x) { return x.id !== b.dataset.delGroc; }); saveState(); };
+        });
+        view.querySelector("#clearDoneGroc").onclick = function() { armUndo("Afgevinkte boodschappen verwijderd"); state.family.groceries = state.family.groceries.filter(function(x) { return !x.done; }); saveState(); };
+        view.querySelector("#addGroc").onclick = function() {
+          var t = view.querySelector("#grocTitle").value.trim(); if (!t) return;
+          state.family.groceries.push({ id: "g_" + Date.now(), title: t, qty: view.querySelector("#grocQty").value.trim(), done: false });
+          saveState();
+        };
         view.querySelector("#addChore").onclick = function() {
           var t = view.querySelector("#chTitle").value.trim(); if (!t) return;
           state.family.chores.push({ id: "c_" + Date.now(), title: t, assignee: view.querySelector("#chAssignee").value, cadence: view.querySelector("#chCadence").value, kind: view.querySelector("#chKind").value, done: false, streak: 0 });
           saveState();
         };
+        view.querySelector("#chTitle").onkeydown = function(e) { if (e.key === "Enter") view.querySelector("#addChore").click(); };
       }
 
       function renderHuiswerk(view) {
@@ -999,12 +1142,24 @@
         var prof = activeFamilyProfile();
         view.innerHTML =
           '<div class="card" style="margin-bottom:var(--gap);">' +
-          '<strong class="card-title">Hobby\'s, halen &amp; brengen + spullen</strong>' +
+          (function() {
+          var cutoff = addDaysStr(todayStr, -30);
+          var counts = {};
+          state.family.rides.forEach(function(r) {
+            if (r.date >= cutoff && r.driver && r.driver !== "Nog niemand") counts[r.driver] = (counts[r.driver] || 0) + 1;
+          });
+          var tally = Object.keys(counts).map(function(k) { return k + ": " + counts[k] + "x"; }).join(" • ");
+          return '<div class="between"><strong class="card-title">Hobby\'s, halen &amp; brengen + spullen</strong>' + (tally ? '<span class="pill">30d: ' + escapeHtml(tally) + '</span>' : '') + '</div>';
+        })() +
           '<div style="margin-top:8px;">' +
           (state.family.rides.map(function(r) {
             var noDriver = !r.driver || r.driver === "Nog niemand";
             return '<div class="agenda-item"><div style="flex:1;min-width:190px;"><div class="row"><strong>' + escapeHtml(r.date) + ' ' + escapeHtml(r.time) + '</strong><span>' + escapeHtml(r.title) + '</span><span class="pill ' + (noDriver ? "warn" : "") + '">Rijder: ' + escapeHtml(r.driver) + '</span></div>' +
-              '<div class="muted">' + escapeHtml(r.child) + ' • ' + escapeHtml(r.type) + (r.gear ? (' • Spullen: ' + escapeHtml(r.gear)) : '') + '</div></div>' +
+              '<div class="muted">' + escapeHtml(r.child) + ' • ' + escapeHtml(r.type) + (r.note ? (' • Notitie: ' + escapeHtml(r.note)) : '') + '</div>' +
+              (Array.isArray(r.gearItems) && r.gearItems.length ? ('<div class="row" style="margin-top:6px;">' + r.gearItems.map(function(gi, giIdx) {
+                return '<button type="button" class="small ' + (gi.done ? "active" : "") + '" data-gear="' + escapeHtml(r.id) + ':' + giIdx + '">' + (gi.done ? "✓ " : "☐ ") + escapeHtml(gi.label) + '</button>';
+              }).join("") + '<button type="button" class="small" data-gear-reset="' + escapeHtml(r.id) + '">Reset spullen</button></div>') : (r.gear ? ('<div class="muted">Spullen: ' + escapeHtml(r.gear) + '</div>') : '')) +
+              '</div>' +
               '<div class="row"><button type="button" class="small primary" data-claim="' + escapeHtml(r.id) + '">Ik rijd (' + escapeHtml(prof.name) + ')</button>' +
               '<button type="button" class="small" data-ride-ics="' + escapeHtml(r.id) + '">.ics</button>' +
               '<button type="button" class="small danger" data-del-ride="' + escapeHtml(r.id) + '">×</button></div></div>';
@@ -1017,8 +1172,25 @@
           '<input id="rdTime" type="time" value="17:00" />' +
           '<select id="rdChild">' + state.family.profiles.map(function(p) { return '<option>' + escapeHtml(p.name) + '</option>'; }).join("") + '</select>' +
           '<input id="rdGear" placeholder="Spullen mee (bijv. zwembroek)" />' +
+          '<input id="rdNote" class="full" placeholder="Korte notitie (bijv. kleedkamer B)" />' +
           '<button type="button" class="primary full" id="addRide">Toevoegen</button></div></div>';
 
+        view.querySelectorAll("[data-gear]").forEach(function(b) {
+          b.onclick = function() {
+            var p = b.dataset.gear.split(":");
+            var r = state.family.rides.find(function(x) { return x.id === p[0]; });
+            var gi = r && r.gearItems && r.gearItems[Number(p[1])];
+            if (!gi) return;
+            gi.done = !gi.done; saveState();
+          };
+        });
+        view.querySelectorAll("[data-gear-reset]").forEach(function(b) {
+          b.onclick = function() {
+            var r = state.family.rides.find(function(x) { return x.id === b.dataset.gearReset; });
+            if (!r || !Array.isArray(r.gearItems)) return;
+            r.gearItems.forEach(function(gi) { gi.done = false; }); saveState(); showToast("Spullen gereset");
+          };
+        });
         view.querySelectorAll("[data-claim]").forEach(function(b) {
           b.onclick = function() {
             var r = state.family.rides.find(function(x) { return x.id === b.dataset.claim; }); if (!r) return;
@@ -1028,20 +1200,70 @@
         view.querySelectorAll("[data-ride-ics]").forEach(function(b) {
           b.onclick = function() {
             var r = state.family.rides.find(function(x) { return x.id === b.dataset.rideIcs; }); if (!r) return;
-            shareOrDownloadIcs({ id: r.id, uid: r.id + "@gedaan-gezin", sequence: 0, date: r.date, time: r.time, durationMin: 60, title: r.title + " (" + r.child + ")", location: r.gear || "" });
+            shareOrDownloadIcs({ id: r.id, uid: r.id + "@gedaan-gezin", sequence: 0, date: r.date, time: r.time, durationMin: 60, title: r.title + " (" + r.child + ")", location: [r.gear, r.note].filter(Boolean).join(" - ") });
           };
         });
         view.querySelectorAll("[data-del-ride]").forEach(function(b) { b.onclick = function() { armUndo("Rit verwijderd"); state.family.rides = state.family.rides.filter(function(x) { return x.id !== b.dataset.delRide; }); saveState(); }; });
         view.querySelector("#addRide").onclick = function() {
           var t = view.querySelector("#rdTitle").value.trim(); if (!t) return;
-          state.family.rides.push({ id: "r_" + Date.now(), title: t, type: view.querySelector("#rdType").value, date: view.querySelector("#rdDate").value || state.selectedDate, time: view.querySelector("#rdTime").value || "17:00", driver: "Nog niemand", child: view.querySelector("#rdChild").value, gear: view.querySelector("#rdGear").value.trim(), confirmed: false });
+          var gearRaw = view.querySelector("#rdGear").value.trim();
+          var gearArr = gearRaw ? gearRaw.split(/[+,]/).map(function(s) { return { label: s.trim(), done: false }; }).filter(function(x) { return x.label; }) : [];
+          state.family.rides.push({ id: "r_" + Date.now(), title: t, type: view.querySelector("#rdType").value, date: view.querySelector("#rdDate").value || state.selectedDate, time: view.querySelector("#rdTime").value || "17:00", driver: "Nog niemand", child: view.querySelector("#rdChild").value, gear: gearRaw, gearItems: gearArr, note: view.querySelector("#rdNote").value.trim(), confirmed: false });
           saveState();
         };
       }
 
       function renderGezinsSamen(view) {
         var prof = activeFamilyProfile();
-        view.innerHTML =
+        var isParent = prof.role === "Ouder";
+        var pendingList = state.family.pendingParentApprovals.filter(function(pa) { return pa.status === "pending"; });
+        var recentCheckIns = state.family.checkIns.slice().reverse().slice(0, 8);
+
+        var checkInCard =
+          '<div class="card" style="margin-bottom:var(--gap);">' +
+          '<div class="between"><strong class="card-title">Check-in: thuis of weggaan</strong>' +
+          (pendingList.length ? '<span class="pill warn">' + pendingList.length + ' wacht op ouder</span>' : '<span class="pill">Geen open verzoeken</span>') + '</div>' +
+          '<div class="grid-form">' +
+          '<select id="ciType"><option value="leaving">Weggaan (vraagt ouder)</option><option value="arrived">Thuis aangekomen</option></select>' +
+          '<input id="ciEta" type="time" aria-label="Verwachte terugkomst/tijd" />' +
+          '<input id="ciDest" class="full" placeholder="Waarheen / vanaf waar (bijv. sportveld, school)" />' +
+          '<button type="button" class="primary full" id="sendCheckIn">Verstuur check-in</button></div>' +
+          (isParent && pendingList.length
+            ? '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">' +
+              '<div class="card-title" style="margin-bottom:6px;">Ouder-toestemming gevraagd</div>' +
+              pendingList.map(function(pa) {
+                var ci = state.family.checkIns.find(function(x) { return x.id === pa.checkInId; });
+                if (!ci) return "";
+                return '<div class="check-item"><div style="flex:1;min-width:190px;"><div class="row"><strong>' + escapeHtml(ci.profileName) + '</strong><span class="pill warn">Wil weggaan</span></div>' +
+                  '<div class="muted">' + escapeHtml(ci.destination || "Geen bestemming opgegeven") + (ci.eta ? (' • Terug ~' + escapeHtml(ci.eta)) : '') + '</div></div>' +
+                  '<div class="row">' +
+                  '<button type="button" class="small danger" data-ci-decide="' + escapeHtml(ci.id) + ':denied">Nee</button>' +
+                  '<button type="button" class="small active" data-ci-decide="' + escapeHtml(ci.id) + ':approved">Ja, mag</button>' +
+                  '<button type="button" class="small primary" data-ci-decide="' + escapeHtml(ci.id) + ':approved_loc">Ja, mag + locatie delen</button>' +
+                  '</div></div>';
+              }).join("") + '</div>'
+            : '') +
+          (recentCheckIns.length
+            ? '<div style="margin-top:12px;padding-top:10px;border-top:1px solid var(--border);">' +
+              '<div class="card-title" style="margin-bottom:6px;">Recente check-ins</div>' +
+              recentCheckIns.map(function(ci) {
+                var statusPill = ci.status === "arrived" ? '<span class="pill">Thuis</span>'
+                  : ci.status === "pending_parent" ? '<span class="pill warn">Wacht op ouder</span>'
+                  : ci.status === "denied" ? '<span class="pill prio">Geweigerd</span>'
+                  : ci.status === "approved_loc" ? '<span class="pill streak">Akkoord + locatie</span>'
+                  : '<span class="pill">Akkoord</span>';
+                var locTxt = ci.coords
+                  ? (' • GPS: ' + ci.coords.lat + ', ' + ci.coords.lng + ' (±' + ci.coords.accuracy + 'm)')
+                  : (ci.locationNote ? (' • ' + ci.locationNote) : '');
+                var waLine = (ci.profileName || "") + " - " + (ci.status === "arrived" ? "Thuis aangekomen" : "Weggaan") + (ci.destination ? (" (" + ci.destination + ")") : "") + (ci.coords ? (" https://maps.google.com/?q=" + ci.coords.lat + "," + ci.coords.lng) : "");
+                return '<div class="check-item"><div style="flex:1;min-width:190px;"><div class="row"><strong>' + escapeHtml(ci.profileName) + '</strong>' + statusPill + '<span class="muted">' + escapeHtml(ci.createdAt.slice(11, 16)) + '</span></div>' +
+                  '<div class="muted">' + escapeHtml(ci.destination || "-") + (ci.eta ? (' • ' + escapeHtml(ci.eta)) : '') + (ci.decidedBy ? (' • Beslist: ' + escapeHtml(ci.decidedBy)) : '') + escapeHtml(locTxt) + '</div></div>' +
+                  '<button type="button" class="small" data-ci-wa="' + escapeHtml(waLine) + '">WhatsApp</button></div>';
+              }).join("") + '</div>'
+            : '') +
+          '</div>';
+
+        view.innerHTML = checkInCard +
           '<div class="card" style="margin-bottom:var(--gap);">' +
           '<strong class="card-title">Gezinsleden &amp; rollen</strong>' +
           '<div class="grid-form">' +
@@ -1057,11 +1279,85 @@
               poll.options.map(function(o, oi) {
                 var voted = o.votes.indexOf(prof.name) >= 0;
                 return '<div class="check-item"><span>' + escapeHtml(o.label) + ' <span class="muted">(' + escapeHtml(o.votes.join(", ") || "nog niemand") + ')</span></span>' +
-                  '<button type="button" class="small ' + (voted ? "active" : "") + '" data-fpvote="' + pi + ':' + oi + '">Stem (' + o.votes.length + ')</button></div>';
+                  '<div class="row"><button type="button" class="small ' + (voted ? "active" : "") + '" data-fpvote="' + pi + ':' + oi + '">Stem (' + o.votes.length + ')</button><button type="button" class="small" data-meal-groc="' + escapeHtml(o.label) + '">+ Lijst</button></div></div>';
               }).join("") + '</div>';
           }).join("") +
           '<div class="card"><strong class="card-title">Weekoverzicht delen</strong><p class="muted" style="margin:4px 0 8px;">Kopieer een korte gezinsamenvatting voor WhatsApp.</p><button type="button" class="primary" id="copyFamSummary">Kopieer gezins-samenvatting</button></div>';
 
+        var sendCiBtn = view.querySelector("#sendCheckIn");
+        if (sendCiBtn) {
+          sendCiBtn.onclick = function() {
+            var type = view.querySelector("#ciType").value || "leaving";
+            var dest = view.querySelector("#ciDest").value.trim();
+            var eta = view.querySelector("#ciEta").value || "";
+            var ciId = "ci_" + Date.now();
+            var isLeaving = type === "leaving";
+            var entry = {
+              id: ciId,
+              profileId: prof.id,
+              profileName: prof.name,
+              type: type,
+              destination: dest,
+              eta: eta,
+              status: isLeaving ? "pending_parent" : "arrived",
+              shareLocation: false,
+              coords: null,
+              locationNote: "",
+              createdAt: new Date().toISOString(),
+              decidedBy: "",
+              decidedAt: ""
+            };
+            state.family.checkIns.push(entry);
+            if (isLeaving) {
+              state.family.pendingParentApprovals.push({ id: "pa_" + Date.now(), checkInId: ciId, status: "pending" });
+              notifyFamilyEvent("Check-in verzoek", prof.name + " wil weggaan" + (dest ? (" naar " + dest) : ""));
+              showToast("Verzoek naar ouder gestuurd");
+            } else {
+              notifyFamilyEvent("Thuis aangekomen", prof.name + " is thuis" + (dest ? (" (" + dest + ")") : ""));
+              showToast("Aankomst gemeld");
+            }
+            saveState();
+          };
+        }
+        view.querySelectorAll("[data-ci-decide]").forEach(function(b) {
+          b.onclick = function() {
+            var parts = b.dataset.ciDecide.split(":");
+            var ciId = parts[0], decision = parts[1];
+            var ci = state.family.checkIns.find(function(x) { return x.id === ciId; });
+            var pa = state.family.pendingParentApprovals.find(function(x) { return x.checkInId === ciId; });
+            if (!ci) return;
+
+            var finalize = function(coords, locNote) {
+              ci.status = decision;
+              ci.shareLocation = decision === "approved_loc";
+              ci.coords = coords || null;
+              ci.locationNote = locNote || "";
+              ci.decidedBy = prof.name;
+              ci.decidedAt = new Date().toISOString();
+              if (pa) pa.status = "resolved";
+              queueCalendarSync("checkin", { id: ci.id, uid: ci.id + "@gedaan-gezin", sequence: 0 });
+              notifyFamilyEvent("Ouder-reactie", prof.name + ": " + (decision === "denied" ? "Nee" : (decision === "approved_loc" ? "Ja, mag + locatie" : "Ja, mag")));
+              saveState();
+              showToast(decision === "denied" ? "Geweigerd" : (decision === "approved_loc" ? "Akkoord + eenmalige locatie" : "Akkoord gegeven"));
+            };
+
+            if (decision === "approved_loc") {
+              showToast("Eenmalige locatie ophalen...");
+              captureOneShotLocation(function(coords, errMsg) {
+                finalize(coords, errMsg ? (errMsg + " (alleen akkoord)") : "");
+              });
+            } else {
+              finalize(null, "");
+            }
+          };
+        });
+        view.querySelectorAll("[data-ci-wa]").forEach(function(b) {
+          b.onclick = function() {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(b.dataset.ciWa).then(function() { showToast("Check-in gekopieerd"); });
+            }
+          };
+        });
         view.querySelector("#addFp").onclick = function() {
           var name = view.querySelector("#fpName").value.trim(); if (!name) return;
           var np = { id: "p_" + Date.now(), name: name, role: view.querySelector("#fpRole").value };
@@ -1072,6 +1368,21 @@
             if (state.family.profiles.length <= 1) return;
             state.family.profiles = state.family.profiles.filter(function(p) { return p.id !== b.dataset.delFp; });
             state.family.activeProfileId = state.family.profiles[0].id; saveState();
+          };
+        });
+        view.querySelectorAll("[data-meal-groc]").forEach(function(b) {
+          b.onclick = function() {
+            var label = b.dataset.mealGroc;
+            var map = {
+              "Pasta pesto": ["Pasta", "Groene pesto", "Parmezaan"],
+              "Zelfgemaakte pizza": ["Pizzadeeg", "Tomatensaus", "Mozzarella"],
+              "Kip + groenten": ["Kipfilet", "Gemengde groenten", "Aardappels"]
+            };
+            var items = map[label] || [label];
+            items.forEach(function(t) {
+              state.family.groceries.push({ id: "g_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5), title: t, qty: "", done: false });
+            });
+            saveState(); showToast(items.length + " item(s) op boodschappenlijst");
           };
         });
         view.querySelectorAll("[data-fpvote]").forEach(function(b) {
@@ -1086,6 +1397,7 @@
           var lines = ["Gezinsoverzicht (" + todayStr + ")"];
           state.family.rides.forEach(function(r) { lines.push("• Rit: " + r.date + " " + r.time + " " + r.title + " (" + r.child + ") -> " + r.driver); });
           state.family.homework.filter(function(h) { return h.status !== "Klaar"; }).forEach(function(h) { lines.push("• Huiswerk: " + h.child + " - " + h.subject + " (" + h.status + ")"); });
+          state.family.groceries.filter(function(g) { return !g.done; }).forEach(function(g) { lines.push("• Boodschap: " + g.title + (g.qty ? " (" + g.qty + ")" : "")); });
           if (navigator.clipboard && navigator.clipboard.writeText) {
             navigator.clipboard.writeText(lines.join("\n")).then(function() { showToast("Samenvatting gekopieerd"); });
           }
@@ -1096,9 +1408,11 @@
         var doneCount = state.habits.filter(function(h) { return h.doneAt; }).length;
         var pct = state.habits.length ? Math.round((doneCount / state.habits.length) * 100) : 0;
         var cats = ["Alles", "Thuis", "Gezond", "Werk"];
+        var q = (state.habitSearch || "").trim().toLowerCase();
         var list = state.habits.filter(function(h) {
           if (state.onlyOpen && h.doneAt) return false;
           if (state.habitFilter !== "Alles" && (h.category || "Thuis") !== state.habitFilter) return false;
+          if (q && h.title.toLowerCase().indexOf(q) < 0) return false;
           return true;
         });
 
@@ -1107,28 +1421,54 @@
           '<div class="between"><strong class="card-title">' + doneCount + ' van ' + state.habits.length + ' klaar (' + pct + '%)</strong><div class="row">' +
           '<button id="toggleOpen" type="button" class="small">' + (state.onlyOpen ? "Toon alles" : "Alleen open") + '</button>' +
           '<button id="resetDay" type="button" class="small">Nieuwe dag</button></div></div>' +
-          '<div class="row" style="margin-top:8px;">' + cats.map(function(c) { return '<button type="button" class="small ' + (state.habitFilter === c ? "active" : "") + '" data-cat="' + c + '">' + c + '</button>'; }).join("") + '</div>' +
+          '<div class="row" style="margin-top:8px;">' + cats.map(function(c) { return '<button type="button" class="small ' + (state.habitFilter === c ? "active" : "") + '" data-cat="' + c + '">' + c + '</button>'; }).join("") +
+          '<input id="habitSearch" placeholder="Zoek check..." value="' + escapeHtml(state.habitSearch) + '" style="flex:1;min-width:130px;padding:6px 10px;font-size:0.84rem;" /></div>' +
           '<div class="bar"><div style="width:' + pct + '%"></div></div>' +
           (list.map(function(h) {
             var isEd = state.editingHabitId === h.id;
-            return '<div class="check-item"><div style="flex:1;min-width:180px;"><div class="row"><strong>' + escapeHtml(h.title) + '</strong><span class="pill">' + escapeHtml(h.category || "Thuis") + '</span>' + (h.priority === "Hoog" ? '<span class="pill prio">Belangrijk</span>' : '') + '<span class="pill streak">🔥 ' + Number(h.streak || 0) + '</span></div><div class="muted">' + escapeHtml(h.cadence) + '</div></div>' +
-              '<div class="row"><button type="button" class="' + (h.doneAt ? "active" : "primary") + '" data-habit="' + escapeHtml(h.id) + '">' + (h.doneAt ? ("Gedaan " + escapeHtml(h.doneAt)) : "Check") + '</button>' +
+            return '<div class="check-item"><div style="flex:1;min-width:180px;"><div class="row"><strong class="' + (h.doneAt ? "done-text" : "") + '">' + escapeHtml(h.title) + '</strong><span class="pill">' + escapeHtml(h.category || "Thuis") + '</span>' + (h.priority === "Hoog" ? '<span class="pill prio">Belangrijk</span>' : '') + (h.dayPart ? '<span class="pill">' + escapeHtml(h.dayPart) + '</span>' : '') + (h.reminderTime ? '<span class="pill">⏰ ' + escapeHtml(h.reminderTime) + '</span>' : '') + '<span class="pill streak">🔥 ' + Number(h.streak || 0) + '</span></div><div class="muted">' + escapeHtml(h.cadence) + '</div></div>' +
+              '<div class="row"><button type="button" class="' + (h.doneAt ? "active" : "primary") + '" data-habit="' + escapeHtml(h.id) + '">' + (h.doneAt ? ("Gedaan " + escapeHtml(h.doneAt)) : "Check") + '</button>' + (!h.doneAt ? '<button type="button" class="small" data-snooze-h="' + escapeHtml(h.id) + '">+15m</button>' : '') +
               '<button type="button" class="small" data-ed-h="' + escapeHtml(h.id) + '">Bewerk</button>' +
               '<button type="button" class="small danger" data-del-h="' + escapeHtml(h.id) + '">×</button></div>' +
-              (isEd ? '<div class="edit-box full"><div class="grid-form"><input id="ehTitle" value="' + escapeHtml(h.title) + '" /><select id="ehCat"><option ' + (h.category === "Thuis" ? "selected" : "") + '>Thuis</option><option ' + (h.category === "Gezond" ? "selected" : "") + '>Gezond</option><option ' + (h.category === "Werk" ? "selected" : "") + '>Werk</option></select><select id="ehPrio"><option ' + (h.priority === "Hoog" ? "selected" : "") + '>Hoog</option><option ' + (h.priority !== "Hoog" && h.priority !== "Laag" ? "selected" : "") + '>Normaal</option><option ' + (h.priority === "Laag" ? "selected" : "") + '>Laag</option></select><button type="button" class="primary" id="saveEh">Opslaan</button></div></div>' : '') +
+              (isEd ? '<div class="edit-box full"><div class="grid-form"><input id="ehTitle" value="' + escapeHtml(h.title) + '" /><select id="ehCat"><option ' + (h.category === "Thuis" ? "selected" : "") + '>Thuis</option><option ' + (h.category === "Gezond" ? "selected" : "") + '>Gezond</option><option ' + (h.category === "Werk" ? "selected" : "") + '>Werk</option></select><select id="ehPrio"><option ' + (h.priority === "Hoog" ? "selected" : "") + '>Hoog</option><option ' + (h.priority !== "Hoog" && h.priority !== "Laag" ? "selected" : "") + '>Normaal</option><option ' + (h.priority === "Laag" ? "selected" : "") + '>Laag</option></select><select id="ehDayPart"><option value="" ' + (!h.dayPart ? "selected" : "") + '>Geen dagdeel</option><option ' + (h.dayPart === "Ochtend" ? "selected" : "") + '>Ochtend</option><option ' + (h.dayPart === "Onderweg" ? "selected" : "") + '>Onderweg</option><option ' + (h.dayPart === "Avond" ? "selected" : "") + '>Avond</option></select><input id="ehRem" type="time" value="' + escapeHtml(h.reminderTime || "") + '" /><button type="button" class="primary full" id="saveEh">Opslaan</button></div></div>' : '') +
               '</div>';
           }).join("") || '<div class="muted">Geen checks in dit filter.</div>') +
           '</div>' +
-          '<div class="card"><strong class="card-title">Nieuwe check</strong><div class="grid-form">' +
+          '<div class="card"><strong class="card-title">Nieuwe check</strong>' +
+          '<div class="preset-row">' +
+          '<button type="button" class="small" data-preset="Deur op slot|Dagelijks|Thuis|Hoog|22:30">+ Deur op slot</button>' +
+          '<button type="button" class="small" data-preset="Water gedronken|Dagelijks|Gezond|Normaal|15:00">+ Water</button>' +
+          '<button type="button" class="small" data-preset="Facturen checken|Wekelijks|Werk|Normaal|09:00">+ Facturen</button>' +
+          '</div>' +
+          '<div class="grid-form">' +
           '<input id="habitTitle" placeholder="Bijv. Deur op slot" />' +
           '<select id="habitCadence"><option>Dagelijks</option><option>Wekelijks</option><option>Elke 14 dagen</option><option>Maandelijks</option></select>' +
           '<select id="habitCat"><option>Thuis</option><option>Gezond</option><option>Werk</option></select>' +
           '<select id="habitPrio"><option>Normaal</option><option>Hoog</option><option>Laag</option></select>' +
-          '<button class="primary full" id="addHabit" type="button">Toevoegen</button></div></div>';
+          '<select id="habitDayPart" aria-label="Dagdeel"><option value="">Geen dagdeel</option><option>Ochtend</option><option>Onderweg</option><option>Avond</option></select><input id="habitRem" type="time" aria-label="Herinneringstijd" />' +
+          '<button class="primary" id="addHabit" type="button">Toevoegen</button></div></div>';
 
         view.querySelectorAll("[data-cat]").forEach(function(b) { b.onclick = function() { state.habitFilter = b.dataset.cat; saveState(); }; });
+        view.querySelector("#habitSearch").oninput = function(e) { state.habitSearch = e.target.value; try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {} render(); };
         view.querySelector("#toggleOpen").onclick = function() { state.onlyOpen = !state.onlyOpen; saveState(); };
         view.querySelector("#resetDay").onclick = function() { armUndo("Dag gereset"); state.habits.forEach(function(h) { h.doneAt = ""; }); saveState(); };
+        view.querySelectorAll("[data-preset]").forEach(function(b) {
+          b.onclick = function() {
+            var p = b.dataset.preset.split("|");
+            state.habits.push({ id: "h_" + Date.now(), title: p[0], cadence: p[1], category: p[2], priority: p[3], reminderTime: p[4] || "", doneAt: "", streak: 0 });
+            saveState(); showToast("Preset toegevoegd");
+          };
+        });
+        var vBackup = view.querySelector("#vandaagBackupBtn");
+        if (vBackup) vBackup.onclick = function() { document.getElementById("btnExportJson").click(); };
+        view.querySelectorAll("[data-snooze-h]").forEach(function(btn) {
+          btn.onclick = function() {
+            var h = state.habits.find(function(x) { return x.id === btn.dataset.snoozeH; }); if (!h) return;
+            var baseMin = h.reminderTime ? timeToMin(h.reminderTime) : (new Date().getHours() * 60 + new Date().getMinutes());
+            h.reminderTime = minToTime(baseMin + 15);
+            saveState(); showToast("Doorsgeschoven naar " + h.reminderTime);
+          };
+        });
         view.querySelectorAll("[data-habit]").forEach(function(btn) {
           btn.onclick = function() {
             var h = state.habits.find(function(x) { return x.id === btn.dataset.habit; }); if (!h) return;
@@ -1148,14 +1488,16 @@
             h.title = view.querySelector("#ehTitle").value.trim() || h.title;
             h.category = view.querySelector("#ehCat").value;
             h.priority = view.querySelector("#ehPrio").value;
+            h.dayPart = view.querySelector("#ehDayPart").value || ""; h.reminderTime = view.querySelector("#ehRem").value || "";
             state.editingHabitId = null; saveState(); showToast("Check bijgewerkt");
           };
         }
         view.querySelector("#addHabit").onclick = function() {
           var title = view.querySelector("#habitTitle").value.trim(); if (!title) return;
-          state.habits.push({ id: "h_" + Date.now(), title: title, cadence: view.querySelector("#habitCadence").value, category: view.querySelector("#habitCat").value, priority: view.querySelector("#habitPrio").value, doneAt: "", streak: 0 });
+          state.habits.push({ id: "h_" + Date.now(), title: title, cadence: view.querySelector("#habitCadence").value, category: view.querySelector("#habitCat").value, priority: view.querySelector("#habitPrio").value, dayPart: view.querySelector("#habitDayPart").value || "", reminderTime: view.querySelector("#habitRem").value || "", doneAt: "", streak: 0 });
           saveState();
         };
+        view.querySelector("#habitTitle").onkeydown = function(e) { if (e.key === "Enter") view.querySelector("#addHabit").click(); };
       }
 
       function renderAgenda(view) {
@@ -1168,9 +1510,10 @@
           '<div style="margin-top:10px;">' +
           (items.map(function(e) {
             var isEditing = state.editingAgendaId === e.id;
-            var overlap = hasTimeOverlap(items, e);
-            return '<div class="agenda-item"><div style="flex:1;min-width:190px;"><div class="row"><strong>' + escapeHtml(e.time) + '</strong><span>' + escapeHtml(e.title) + '</span><span class="pill">' + escapeHtml(e.tag) + '</span>' + (overlap ? '<span class="pill warn">Tijd-conflict</span>' : '') + '</div>' +
-              '<div class="muted">' + (e.location ? escapeHtml(e.location) + " • " : "") + (Number(e.durationMin) || 60) + ' min • ' + (e.repeat === "weekly" ? "Wekelijks • " : e.repeat === "monthly" ? "Maandelijks • " : "") + 'seq ' + Number(e.sequence || 0) + '</div></div>' +
+            var conflicts = getConflictingEvents(items, e);
+            var dep = getDepartureTime(e);
+            return '<div class="agenda-item"><div style="flex:1;min-width:190px;"><div class="row"><strong>' + escapeHtml(e.time) + '</strong><span>' + escapeHtml(e.title) + '</span><span class="pill">' + escapeHtml(e.tag) + '</span>' + (conflicts.length ? '<span class="pill warn">Botsing met ' + escapeHtml(conflicts.map(function(c) { return c.title; }).join(", ")) + '</span>' : '') + '</div>' +
+              '<div class="muted">' + (dep ? "Vertrek " + escapeHtml(dep) + " • " : "") + (e.location ? escapeHtml(e.location) + " • " : "") + (Number(e.durationMin) || 60) + ' min' + ((Number(e.travelMin) || 0) ? (" (+" + Number(e.travelMin) + "m reis)") : "") + ' • ' + (e.repeat === "weekly" ? "Wekelijks • " : e.repeat === "monthly" ? "Maandelijks • " : "") + 'seq ' + Number(e.sequence || 0) + '</div></div>' +
               '<div class="row"><button type="button" class="small" data-edit-ag="' + escapeHtml(e.id) + '">Bewerk</button><button type="button" class="small" data-ics-ag="' + escapeHtml(e.id) + '">.ics</button><button type="button" class="small danger" data-del-ag="' + escapeHtml(e.id) + '">×</button></div>' +
               (isEditing ? '<div class="edit-box full"><div class="grid-form"><input id="edTitle" value="' + escapeHtml(e.title) + '" /><input type="date" id="edDate" value="' + escapeHtml(e.date) + '" /><input type="time" id="edTime" value="' + escapeHtml(e.time) + '" /><input type="number" id="edDur" min="15" step="15" value="' + (Number(e.durationMin) || 60) + '" /><select id="edRepeat"><option value="none" ' + (e.repeat !== "weekly" && e.repeat !== "monthly" ? "selected" : "") + '>Eenmalig</option><option value="weekly" ' + (e.repeat === "weekly" ? "selected" : "") + '>Wekelijks</option><option value="monthly" ' + (e.repeat === "monthly" ? "selected" : "") + '>Maandelijks</option></select><input id="edLoc" value="' + escapeHtml(e.location || "") + '" placeholder="Locatie" /><button type="button" class="primary" id="saveEditAg">Opslaan + .ics</button><button type="button" id="cancelEditAg">Annuleren</button></div></div>' : '') +
               '</div>';
@@ -1181,7 +1524,7 @@
           '<input type="number" id="agDur" min="15" step="15" value="60" placeholder="Duur (min)" />' +
           '<select id="agRepeat"><option value="none">Eenmalig</option><option value="weekly">Wekelijks</option><option value="monthly">Maandelijks</option></select>' +
           '<input id="agTitle" placeholder="Titel afspraak" />' +
-          '<input id="agLoc" class="full" placeholder="Locatie (optioneel)" />' +
+          '<input id="agLoc" placeholder="Locatie (optioneel)" /><input type="number" id="agTravel" min="0" step="5" value="15" placeholder="Reistijd (min)" />' +
           '<button class="primary full" id="addAg" type="button">Opslaan + .ics</button></div></div>';
 
         view.querySelector("#agendaDate").onchange = function(e) { state.selectedDate = e.target.value; saveState(); };
@@ -1194,7 +1537,7 @@
           var entry = {
             id: "a_" + Date.now(), uid: "gedaan-" + Date.now() + "@local", sequence: 0,
             date: state.selectedDate, time: view.querySelector("#agTime").value || "10:00",
-            durationMin: Number(view.querySelector("#agDur").value) || 60,
+            durationMin: Number(view.querySelector("#agDur").value) || 60, travelMin: Number(view.querySelector("#agTravel").value) || 0,
             repeat: view.querySelector("#agRepeat").value || "none",
             location: view.querySelector("#agLoc").value.trim(), title: title, tag: "Eigen", source: "local"
           };
@@ -1210,7 +1553,7 @@
             ev.title = view.querySelector("#edTitle").value.trim() || ev.title;
             ev.date = view.querySelector("#edDate").value || ev.date;
             ev.time = view.querySelector("#edTime").value || ev.time;
-            ev.durationMin = Number(view.querySelector("#edDur").value) || 60;
+            ev.durationMin = Number(view.querySelector("#edDur").value) || 60; ev.travelMin = Number(view.querySelector("#edTravel").value) || 0;
             ev.repeat = view.querySelector("#edRepeat").value || "none";
             ev.location = view.querySelector("#edLoc").value.trim();
             ev.sequence = Number(ev.sequence || 0) + 1;
@@ -1224,6 +1567,12 @@
 
       function renderSamen(view) {
         var k = state.createKind;
+        var groups = ["Alles"];
+        state.items.forEach(function(it) { if (it.group && groups.indexOf(it.group) < 0) groups.push(it.group); });
+        var filteredItems = state.items.filter(function(it) {
+          return state.samenGroupFilter === "Alles" || it.group === state.samenGroupFilter;
+        });
+
         var html =
           '<div class="card" style="margin-bottom:var(--gap);">' +
           '<div class="between"><strong class="card-title">Actief lid &amp; groep</strong><div class="row">' +
@@ -1233,7 +1582,11 @@
           '<div style="margin-top:8px;">' + state.members.map(function(m) {
             return '<div class="member-row"><span>' + escapeHtml(m) + '</span>' + (state.members.length > 1 ? '<button type="button" class="small danger" data-del-m="' + escapeHtml(m) + '">×</button>' : '') + '</div>';
           }).join("") + '</div></div>' +
-          '<div class="card" style="margin-bottom:var(--gap);"><strong class="card-title">Nieuw voorstel / poll / training</strong><div class="grid-form">' +
+          '<div class="card" style="margin-bottom:var(--gap);">' +
+          '<div class="between"><strong class="card-title">Nieuw voorstel / poll / training</strong><div class="row">' +
+          groups.map(function(g) { return '<button type="button" class="small ' + (state.samenGroupFilter === g ? "active" : "") + '" data-sgf="' + escapeHtml(g) + '">' + escapeHtml(g) + '</button>'; }).join("") +
+          '</div></div>' +
+          '<div class="grid-form">' +
           '<select id="newKind"><option value="proposal" ' + (k === "proposal" ? "selected" : "") + '>Voorstel (1 datum)</option><option value="poll" ' + (k === "poll" ? "selected" : "") + '>Poll (meerdere data)</option><option value="training" ' + (k === "training" ? "selected" : "") + '>Training</option></select>' +
           '<input id="newGroup" placeholder="Groep (bijv. Familie)" value="Familie" />' +
           '<input id="newTitle" placeholder="Titel (bijv. Zondagse lunch)" />' +
@@ -1243,31 +1596,45 @@
             : '<input id="newDate" type="date" value="' + escapeHtml(state.selectedDate) + '" /><input id="newTime" type="time" value="19:00" /><input id="newLoc" class="full" placeholder="Locatie (optioneel)" />') +
           '<button class="primary full" id="addItem" type="button">Plaatsen in Samen</button></div></div>';
 
-        html += state.items.map(function(item) {
-          var phoneConflicts = item.date ? getAgendaForDate(item.date).filter(function(e) { return e.sourceId !== item.id; }).length : 0;
+        html += filteredItems.map(function(item) {
+          var collapsed = !!state.samenCollapsedIds[item.id];
+          var phoneConflicts = item.date ? getAgendaForDate(item.date).filter(function(e) { return e.sourceId !== item.id; }) : [];
           var expired = item.deadline && item.deadline < todayStr && !item.confirmed;
           var dlBadge = item.deadline ? (' <span class="pill ' + (expired ? "warn" : "") + '">Deadline ' + escapeHtml(item.deadline) + '</span>') : '';
+          var header = '<div class="between"><strong class="card-title">' + escapeHtml(item.title) + '</strong><div class="row"><span class="pill">' + escapeHtml(item.group) + ' • ' + (item.kind === "training" ? "Training" : item.kind === "poll" ? "Poll" : "1 datum") + '</span>' + dlBadge + (item.confirmed ? '<span class="pill">In agenda</span>' : '') + '<button type="button" class="small" data-col-samen="' + escapeHtml(item.id) + '">' + (collapsed ? "Toon" : "In") + '</button></div></div>';
+
+          if (collapsed) {
+            return '<div class="card" style="margin-bottom:var(--gap);">' + header + '</div>';
+          }
+
           if (item.kind === "training") {
             var yesCount = Object.values(item.attendance).filter(function(v) { return v === "yes"; }).length;
-            return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">' + escapeHtml(item.title) + '</strong><div class="row"><span class="pill">' + escapeHtml(item.group) + ' • Training</span>' + dlBadge + '</div></div>' +
+            return '<div class="card" style="margin-bottom:var(--gap);">' + header +
               '<div class="muted" style="margin:5px 0 8px;">' + escapeHtml(item.date) + ' • Verzamelen ' + escapeHtml(item.gatherTime) + ' • Start ' + escapeHtml(item.startTime) + ' • ' + escapeHtml(item.location) + '</div>' +
-              '<div class="row" style="margin-bottom:8px;"><span class="muted">Aanwezig: ' + yesCount + ' (min. ' + item.minAttendees + ')</span>' + (phoneConflicts ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
+              '<div class="row" style="margin-bottom:8px;"><span class="muted">Aanwezig: ' + yesCount + ' (min. ' + item.minAttendees + ')</span>' + (phoneConflicts.length ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
               '<div class="row">' + ["yes", "maybe", "no"].map(function(st) { return '<button type="button" class="' + (item.attendance[state.activeMember] === st ? "active" : "") + '" data-att="' + escapeHtml(item.id) + ':' + st + '">' + (st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig") + '</button>'; }).join("") +
-              '<button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="primary" data-conf-tr="' + escapeHtml(item.id) + '">' + (item.confirmed ? "Bijgewerkt + .ics" : "In agenda") + '</button></div></div>';
+              '<button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="small" data-rep-samen="' + escapeHtml(item.id) + '">+1 week</button><button type="button" class="primary" data-conf-tr="' + escapeHtml(item.id) + '">' + (item.confirmed ? "Bijgewerkt + .ics" : "In agenda") + '</button></div></div>';
           }
           if (item.kind === "poll") {
             var best = item.options.slice().sort(function(a, b) { return b.votes.length - a.votes.length; })[0];
-            return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">' + escapeHtml(item.title) + '</strong><div class="row"><span class="pill">' + escapeHtml(item.group) + ' • Poll</span>' + dlBadge + '</div></div>' +
-              item.options.map(function(o) { return '<div class="check-item"><span>' + escapeHtml(o.label) + (o.id === best.id ? ' <span class="pill">Beste optie</span>' : '') + '</span><button type="button" class="' + (o.votes.indexOf(state.activeMember) >= 0 ? "active" : "") + '" data-poll="' + escapeHtml(item.id) + ':' + escapeHtml(o.id) + '">Stem (' + o.votes.length + ')</button></div>'; }).join("") +
-              '<div class="row" style="margin-top:8px;"><button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="primary" data-conf-poll="' + escapeHtml(item.id) + '">' + (item.confirmed ? "In agenda" : "Definitief maken") + '</button></div></div>';
+            var voterSet = {};
+            item.options.forEach(function(o) { (o.votes || []).forEach(function(v) { voterSet[v] = true; }); });
+            var missing = state.members.filter(function(m) { return !voterSet[m]; });
+            return '<div class="card" style="margin-bottom:var(--gap);">' + header +
+              (missing.length ? '<div class="muted" style="margin:4px 0 6px;">Nog niet gestemd: ' + escapeHtml(missing.join(", ")) + '</div>' : '') +
+              item.options.map(function(o) { return '<div class="check-item"><span>' + escapeHtml(o.label) + ' <span class="muted">(' + escapeHtml(o.date || "") + ' ' + escapeHtml(o.time || "13:00") + ')</span>' + (o.id === best.id ? ' <span class="pill">Beste optie</span>' : '') + '</span><button type="button" class="' + (o.votes.indexOf(state.activeMember) >= 0 ? "active" : "") + '" data-poll="' + escapeHtml(item.id) + ':' + escapeHtml(o.id) + '">Stem (' + o.votes.length + ')</button></div>'; }).join("") +
+              '<div class="grid-form" style="margin-top:8px;"><input type="date" id="slotDate_' + escapeHtml(item.id) + '" value="' + escapeHtml(best.date || state.selectedDate) + '" /><input type="time" id="slotTime_' + escapeHtml(item.id) + '" value="' + escapeHtml(best.time || "13:00") + '" /></div>' +
+              '<div class="row" style="margin-top:8px;"><button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="small" data-rep-samen="' + escapeHtml(item.id) + '">+1 week</button>' + (missing.length ? '<button type="button" data-rem-wa="' + escapeHtml(item.id) + '">Herinner (' + missing.length + ')</button>' : '') + '<button type="button" class="primary" data-conf-poll="' + escapeHtml(item.id) + '">' + (item.confirmed ? "In agenda" : "Slot vastzetten") + '</button></div></div>';
           }
-          return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">' + escapeHtml(item.title) + '</strong><div class="row"><span class="pill">' + escapeHtml(item.group) + ' • 1 datum</span>' + dlBadge + '</div></div>' +
-            '<div class="row" style="margin:5px 0 8px;"><span class="muted">' + escapeHtml(item.date) + ' om ' + escapeHtml(item.time) + '</span>' + (phoneConflicts ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
+          return '<div class="card" style="margin-bottom:var(--gap);">' + header +
+            '<div class="row" style="margin:5px 0 8px;"><span class="muted">' + escapeHtml(item.date) + ' om ' + escapeHtml(item.time) + '</span>' + (phoneConflicts.length ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
             '<div class="row">' + ["yes", "maybe", "no"].map(function(st) { return '<button type="button" class="' + (item.votes[state.activeMember] === st ? "active" : "") + '" data-prop="' + escapeHtml(item.id) + ':' + st + '">' + (st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet") + '</button>'; }).join("") +
-            '<button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="primary" data-conf-prop="' + escapeHtml(item.id) + '">' + (item.confirmed ? "In agenda" : "Definitief maken") + '</button></div></div>';
+            '<button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="small" data-rep-samen="' + escapeHtml(item.id) + '">+1 week</button><button type="button" class="primary" data-conf-prop="' + escapeHtml(item.id) + '">' + (item.confirmed ? "In agenda" : "Definitief maken") + '</button></div></div>';
         }).join("");
 
         view.innerHTML = html;
+        view.querySelectorAll("[data-sgf]").forEach(function(b) { b.onclick = function() { state.samenGroupFilter = b.dataset.sgf; saveState(); }; });
+        view.querySelectorAll("[data-col-samen]").forEach(function(b) { b.onclick = function() { var id = b.dataset.colSamen; state.samenCollapsedIds[id] = !state.samenCollapsedIds[id]; saveState(); }; });
         view.querySelector("#addMemberBtn").onclick = function() {
           var name = view.querySelector("#newMemberInput").value.trim();
           if (!name || state.members.indexOf(name) >= 0) return;
@@ -1288,14 +1655,19 @@
           var deadline = view.querySelector("#newDeadline").value || "";
           if (!title) return;
           var id = "i_" + Date.now();
+          var actor = state.activeMember || "Jij";
           if (state.createKind === "poll") {
-            state.items.unshift({ id: id, kind: "poll", group: group, deadline: deadline, title: title, options: [{ id: "o1", label: view.querySelector("#newOpt1").value.trim() || "Optie A", date: view.querySelector("#newOpt1Date").value || state.selectedDate, votes: [state.activeMember] }, { id: "o2", label: view.querySelector("#newOpt2").value.trim() || "Optie B", date: view.querySelector("#newOpt2Date").value || state.selectedDate, votes: [] }], confirmed: false });
+            var o1 = { id: "o1", label: view.querySelector("#newOpt1").value.trim() || "Optie A", date: view.querySelector("#newOpt1Date").value || state.selectedDate, time: "13:00", votes: [actor] };
+            var o2 = { id: "o2", label: view.querySelector("#newOpt2").value.trim() || "Optie B", date: view.querySelector("#newOpt2Date").value || state.selectedDate, time: "13:00", votes: [] };
+            state.items.unshift({ id: id, kind: "poll", group: group, deadline: deadline, title: title, options: [o1, o2], confirmed: false });
           } else if (state.createKind === "training") {
             var date = view.querySelector("#newDate").value || state.selectedDate;
             var startTime = view.querySelector("#newTime").value || "19:30";
-            state.items.unshift({ id: id, kind: "training", group: group, deadline: deadline, title: title, date: date, gatherTime: startTime, startTime: startTime, location: view.querySelector("#newLoc").value.trim() || "Veld 1", minAttendees: 3, attendance: { Jij: "yes" }, confirmed: false });
+            var att = {}; att[actor] = "yes";
+            state.items.unshift({ id: id, kind: "training", group: group, deadline: deadline, title: title, date: date, gatherTime: startTime, startTime: startTime, location: view.querySelector("#newLoc").value.trim() || "Veld 1", minAttendees: 3, attendance: att, confirmed: false });
           } else {
-            state.items.unshift({ id: id, kind: "proposal", group: group, deadline: deadline, title: title, date: view.querySelector("#newDate").value || state.selectedDate, time: view.querySelector("#newTime").value || "19:00", location: view.querySelector("#newLoc").value.trim(), votes: { Jij: "yes" }, confirmed: false });
+            var votes = {}; votes[actor] = "yes";
+            state.items.unshift({ id: id, kind: "proposal", group: group, deadline: deadline, title: title, date: view.querySelector("#newDate").value || state.selectedDate, time: view.querySelector("#newTime").value || "19:00", location: view.querySelector("#newLoc").value.trim(), votes: votes, confirmed: false });
           }
           showToast("Toegevoegd aan Samen"); saveState();
         };
@@ -1303,9 +1675,46 @@
         view.querySelectorAll("[data-prop]").forEach(function(b) { b.onclick = function() { var p = b.dataset.prop.split(":"); var it = state.items.find(function(x) { return x.id === p[0]; }); if (it) { it.votes[state.activeMember] = p[1]; saveState(); } }; });
         view.querySelectorAll("[data-att]").forEach(function(b) { b.onclick = function() { var p = b.dataset.att.split(":"); var it = state.items.find(function(x) { return x.id === p[0]; }); if (it) { it.attendance[state.activeMember] = p[1]; saveState(); } }; });
         view.querySelectorAll("[data-poll]").forEach(function(b) { b.onclick = function() { var p = b.dataset.poll.split(":"); var it = state.items.find(function(x) { return x.id === p[0]; }); var opt = it && it.options.find(function(o) { return o.id === p[1]; }); if (!opt) return; opt.votes = opt.votes.indexOf(state.activeMember) >= 0 ? opt.votes.filter(function(x) { return x !== state.activeMember; }) : opt.votes.concat([state.activeMember]); saveState(); }; });
-        view.querySelectorAll("[data-conf-prop]").forEach(function(b) { b.onclick = function() { var it = state.items.find(function(x) { return x.id === b.dataset.confProp; }); if (!it) return; var ev = syncToAgenda(it, it.date, it.time, "Samen • " + it.group, it.location); saveState(); shareOrDownloadIcs(ev); }; });
-        view.querySelectorAll("[data-conf-poll]").forEach(function(b) { b.onclick = function() { var it = state.items.find(function(x) { return x.id === b.dataset.confPoll; }); if (!it) return; var best = it.options.slice().sort(function(a, b2) { return b2.votes.length - a.votes.length; })[0]; var ev = syncToAgenda(it, best.date || state.selectedDate, "13:00", "Poll • " + best.label, ""); saveState(); shareOrDownloadIcs(ev); }; });
-        view.querySelectorAll("[data-conf-tr]").forEach(function(b) { b.onclick = function() { var it = state.items.find(function(x) { return x.id === b.dataset.confTr; }); if (!it) return; var ev = syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group, it.location); saveState(); shareOrDownloadIcs(ev); }; });
+        view.querySelectorAll("[data-conf-prop]").forEach(function(b) { b.onclick = function() { var it = state.items.find(function(x) { return x.id === b.dataset.confProp; }); if (!it) return; var ev = syncToAgenda(it, it.date, it.time, "Samen • " + it.group, it.location, 60); saveState(); shareOrDownloadIcs(ev); }; });
+        view.querySelectorAll("[data-conf-poll]").forEach(function(b) {
+          b.onclick = function() {
+            var it = state.items.find(function(x) { return x.id === b.dataset.confPoll; }); if (!it) return;
+            var best = it.options.slice().sort(function(a, b2) { return b2.votes.length - a.votes.length; })[0];
+            var dEl = view.querySelector("#slotDate_" + it.id);
+            var tEl = view.querySelector("#slotTime_" + it.id);
+            var pickDate = (dEl && dEl.value) || (best && best.date) || state.selectedDate;
+            var pickTime = (tEl && tEl.value) || (best && best.time) || "13:00";
+            var label = best ? best.label : pickDate;
+            var ev = syncToAgenda(it, pickDate, pickTime, "Slot • " + label, "", 60);
+            saveState(); shareOrDownloadIcs(ev);
+          };
+        });
+        view.querySelectorAll("[data-rem-wa]").forEach(function(b) {
+          b.onclick = function() {
+            var it = state.items.find(function(x) { return x.id === b.dataset.remWa; }); if (!it) return;
+            var voterSet = {};
+            (it.options || []).forEach(function(o) { (o.votes || []).forEach(function(v) { voterSet[v] = true; }); });
+            var missing = state.members.filter(function(m) { return !voterSet[m]; });
+            var txt = "Reminder voor "" + it.title + "" (" + it.group + "): " + (missing.length ? missing.join(", ") + " — " : "") + "even stemmen" + (it.deadline ? " vóór " + it.deadline : "") + ".";
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(txt).then(function() { showToast("Reminder gekopieerd"); });
+            }
+          };
+        });
+        view.querySelectorAll("[data-conf-tr]").forEach(function(b) { b.onclick = function() { var it = state.items.find(function(x) { return x.id === b.dataset.confTr; }); if (!it) return; var ev = syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group, it.location, 90); saveState(); shareOrDownloadIcs(ev); }; });
+        view.querySelectorAll("[data-rep-samen]").forEach(function(b) {
+          b.onclick = function() {
+            var it = state.items.find(function(x) { return x.id === b.dataset.repSamen; }); if (!it) return;
+            var clone = JSON.parse(JSON.stringify(it));
+            clone.id = "i_" + Date.now();
+            clone.confirmed = false;
+            if (clone.date) clone.date = addDaysStr(clone.date, 7);
+            if (clone.deadline) clone.deadline = addDaysStr(clone.deadline, 7);
+            if (Array.isArray(clone.options)) clone.options.forEach(function(o) { if (o.date) o.date = addDaysStr(o.date, 7); o.votes = []; });
+            state.items.unshift(clone);
+            saveState(); showToast("Gekloond naar +1 week");
+          };
+        });
         view.querySelectorAll("[data-wa]").forEach(function(b) { b.onclick = function() { var it = state.items.find(function(x) { return x.id === b.dataset.wa; }); if (!it) return; if (navigator.clipboard && navigator.clipboard.writeText) { navigator.clipboard.writeText(whatsappText(it)).then(function() { showToast("WhatsApp-tekst gekopieerd"); }).catch(function() { showToast("Kopieer niet ondersteund"); }); } }; });
       }
 
@@ -1323,13 +1732,18 @@
       var sw = document.getElementById("swatches");
       ACCENTS.forEach(function(hex) {
         var d = document.createElement("button"); d.type = "button"; d.className = "swatch"; d.style.background = hex;
+        d.setAttribute("aria-label", "Accentkleur " + hex);
         d.onclick = function() { state.accent = hex; saveState(); }; sw.appendChild(d);
       });
 
       function closeDrawersExcept(keepId) {
-        ["styleDrawer", "syncDrawer", "proDrawer"].forEach(function(id) {
+        var map = { styleDrawer: "btnStyle", syncDrawer: "btnSync", proDrawer: "btnPro" };
+        Object.keys(map).forEach(function(id) {
           var el = document.getElementById(id);
-          if (el) el.classList.toggle("open", id === keepId ? !el.classList.contains("open") : false);
+          var btn = document.getElementById(map[id]);
+          var open = id === keepId ? !el.classList.contains("open") : false;
+          if (el) el.classList.toggle("open", open);
+          if (btn) btn.setAttribute("aria-expanded", String(open));
         });
       }
 
@@ -1341,44 +1755,70 @@
       document.getElementById("densitySel").onchange = function(e) { state.density = e.target.value; saveState(); };
       document.getElementById("btnManifest").onclick = function() {
         var manifest = {
-          name: "Gedaan?", short_name: "Gedaan?", start_url: "./", display: "standalone",
+          name: "Gedaan?", short_name: "Gedaan?", start_url: "./gedaan-v2.html", display: "standalone",
           background_color: "#080d0b", theme_color: state.accent
         };
         downloadBlob(JSON.stringify(manifest, null, 2), "application/manifest+json", "manifest.json");
         showToast("manifest.json gedownload");
       };
+      document.getElementById("btnSwSnippet").onclick = function() {
+        var swCode = [
+          'const CACHE = "gedaan-v2";',
+          'self.addEventListener("install", e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(["./gedaan-v2.html"]))); self.skipWaiting(); });',
+          'self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k))))); self.clients.claim(); });',
+          'self.addEventListener("fetch", e => { if (e.request.method !== "GET") return; e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))); });'
+        ].join("\n");
+        downloadBlob(swCode, "application/javascript", "sw.js");
+        showToast("sw.js gedownload");
+      };
+      document.getElementById("btnNotifyPerm").onclick = function() {
+        if (typeof Notification === "undefined" || !Notification.requestPermission) {
+          showToast("Meldingen niet ondersteund"); return;
+        }
+        Notification.requestPermission().then(function(perm) {
+          updateDiag();
+          showToast(perm === "granted" ? "Meldingen ingeschakeld" : "Meldingen status: " + perm);
+        });
+      };
       document.getElementById("syncMode").onchange = function(e) { state.syncConfig.mode = e.target.value; saveState(); };
       document.getElementById("webhookUrl").onchange = function(e) { state.syncConfig.webhookUrl = e.target.value.trim(); saveState(); };
-      document.getElementById("btnClearQueue").onclick = function() { state.pendingCalendarSync = []; showToast("Wachtrij gewist"); saveState(); };
+      document.getElementById("webhookToken").onchange = function(e) { state.syncConfig.webhookToken = e.target.value.trim(); saveState(); };
+      document.getElementById("btnClearQueue").onclick = function() {
+        if (!state.pendingCalendarSync.length) { showToast("Wachtrij is al leeg"); return; }
+        showConfirm("Weet je zeker dat je " + state.pendingCalendarSync.length + " sync-item(s) wilt wissen?", function() {
+          state.pendingCalendarSync = []; showToast("Wachtrij gewist"); saveState();
+        });
+      };
       document.getElementById("btnFlushQueue").onclick = function() {
         if (!state.pendingCalendarSync.length) { showToast("Geen items in wachtrij"); return; }
         if (state.syncConfig.mode === "webhook" && state.syncConfig.webhookUrl) {
-          fetch(state.syncConfig.webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ queue: state.pendingCalendarSync }) })
-            .then(function(res) { if (!res.ok) throw new Error("HTTP"); state.pendingCalendarSync = []; showToast("Webhook gesynchroniseerd"); saveState(); })
-            .catch(function() { showToast("Webhook mislukt"); });
+          var headers = { "Content-Type": "application/json" };
+          if (state.syncConfig.webhookToken) headers["Authorization"] = "Bearer " + state.syncConfig.webhookToken;
+          fetch(state.syncConfig.webhookUrl, { method: "POST", headers: headers, body: JSON.stringify({ queue: state.pendingCalendarSync }) })
+            .then(function(res) { if (!res.ok) throw new Error("HTTP " + res.status); state.pendingCalendarSync = []; state.syncConfig.retries = 0; showToast("Webhook gesynchroniseerd"); saveState(); })
+            .catch(function() { state.syncConfig.retries = (state.syncConfig.retries || 0) + 1; showToast("Webhook mislukt (poging " + state.syncConfig.retries + ")"); saveState(); });
         } else {
           state.pendingCalendarSync = state.pendingCalendarSync.map(function(q) { return Object.assign({}, q, { status: "ics klaar" }); });
           showToast("Gebruik .ics-knoppen per afspraak"); saveState();
         }
       };
       document.getElementById("btnExportJson").onclick = function() {
-        downloadBlob(JSON.stringify(state, null, 2), "application/json", "gedaan-backup-" + todayStr + ".json");
+        state.syncConfig.lastExportDate = todayStr; try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {} downloadBlob(JSON.stringify(state, null, 2), "application/json", "gedaan-backup-" + todayStr + ".json");
         showToast("JSON-back-up gedownload");
       };
       document.getElementById("jsonInput").onchange = function(e) {
         var f = e.target.files && e.target.files[0]; if (!f) return;
         f.text().then(function(txt) {
           var parsed = JSON.parse(txt);
-          pendingImport = parsed;
+          var check = validateAndNormalize(parsed);
+          if (!check.ok) { showToast("Ongeldig back-upformaat"); return; }
+          pendingImport = check.state;
           var box = document.getElementById("importPreview");
           if (box) {
-            var hC = Array.isArray(parsed.habits) ? parsed.habits.length : 0;
-            var aC = Array.isArray(parsed.agenda) ? parsed.agenda.length : 0;
-            var iC = Array.isArray(parsed.items) ? parsed.items.length : 0;
-            box.innerHTML = '<div class="preview-box"><strong>Import-preview:</strong> ' + hC + ' checks • ' + aC + ' afspraken • ' + iC + ' Samen-items<div class="row" style="margin-top:8px;"><button type="button" class="small primary" id="confirmImport">Herstellen</button><button type="button" class="small" id="cancelImport">Annuleren</button></div></div>';
+            box.innerHTML = '<div class="preview-box"><strong>Import-preview (v' + SCHEMA_VERSION + '):</strong> ' + pendingImport.habits.length + ' checks • ' + pendingImport.agenda.length + ' afspraken • ' + pendingImport.items.length + ' Samen-items<div class="row" style="margin-top:8px;"><button type="button" class="small primary" id="confirmImport">Herstellen (overschrijft huidige data)</button><button type="button" class="small" id="cancelImport">Annuleren</button></div></div>';
             document.getElementById("confirmImport").onclick = function() {
               armUndo("Vóór import opgeslagen");
-              state = Object.assign({}, cloneDefault(), pendingImport);
+              state = pendingImport;
               pendingImport = null; box.innerHTML = ""; saveState(); showToast("Back-up hersteld");
             };
             document.getElementById("cancelImport").onclick = function() { pendingImport = null; box.innerHTML = ""; };
@@ -1386,20 +1826,42 @@
         }).catch(function() { showToast("Ongeldig JSON-bestand"); });
       };
       document.getElementById("btnResetSw").onclick = function() {
-        var tasks = [];
-        if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
-          tasks.push(navigator.serviceWorker.getRegistrations().then(function(regs) { return Promise.all(regs.map(function(r) { return r.unregister(); })); }));
-        }
-        if ("caches" in window) {
-          tasks.push(caches.keys().then(function(keys) { return Promise.all(keys.map(function(k) { return caches.delete(k); })); }));
-        }
-        Promise.all(tasks).then(function() {
-          showToast("Opgeruimd, herladen...");
-          setTimeout(function() { location.replace(location.pathname + "?v=" + Date.now()); }, 350);
+        showConfirm("Cache en Service Worker opruimen en de pagina herladen?", function() {
+          var tasks = [];
+          if ("serviceWorker" in navigator && navigator.serviceWorker.getRegistrations) {
+            tasks.push(navigator.serviceWorker.getRegistrations().then(function(regs) { return Promise.all(regs.map(function(r) { return r.unregister(); })); }));
+          }
+          if ("caches" in window) {
+            tasks.push(caches.keys().then(function(keys) { return Promise.all(keys.map(function(k) { return caches.delete(k); })); }));
+          }
+          Promise.all(tasks).then(function() {
+            showToast("Opgeruimd, herladen...");
+            setTimeout(function() { location.replace(location.pathname + "?v=" + Date.now()); }, 350);
+          });
         });
       };
       document.getElementById("btnTogglePro").onclick = function() { state.pro = !state.pro; showToast(state.pro ? "Test-Pro aan" : "Test-Pro uit"); saveState(); };
 
+      document.addEventListener("keydown", function(e) {
+        if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+        if (e.key === "Escape") { closeDrawersExcept(null); return; }
+        if (e.key === "/") {
+          e.preventDefault();
+          if (state.mode === "solo") { state.tab = "vandaag"; saveState(); setTimeout(function() { var s = document.getElementById("habitSearch"); if (s) s.focus(); }, 30); }
+          return;
+        }
+        var tabs = state.mode === "family" ? ["klusjes", "huiswerk", "ritten", "gezins-samen"] : ["vandaag", "agenda", "samen"];
+        var idx = Number(e.key) - 1;
+        if (idx >= 0 && idx < tabs.length) { state.tab = tabs[idx]; saveState(); }
+      });
+      if (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+        Promise.all(["./manifest.json", "./sw.js"].map(function(u) {
+          return fetch(u, { method: "HEAD" }).then(function(r) { return u + ":" + (r.ok ? "ok" : r.status); }).catch(function() { return u + ":nee"; });
+        })).then(function(res) {
+          var diag = document.getElementById("diagBox");
+          if (diag) diag.dataset.pwaAssets = res.join(" ");
+        });
+      }
       applyTheme();
       render();
     })();
