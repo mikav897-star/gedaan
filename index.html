@@ -198,11 +198,9 @@
     const MONTHS = ["Januari", "Februari", "Maart", "April", "Mei", "Juni", "Juli", "Augustus", "September", "Oktober", "November", "December"];
     const DOW = ["Ma", "Di", "Wo", "Do", "Vr", "Za", "Zo"];
 
-    function localDateStr(d = new Date()) {
-      const y = d.getFullYear();
-      const m = String(d.getMonth() + 1).padStart(2, "0");
-      const day = String(d.getDate()).padStart(2, "0");
-      return `${y}-${m}-${day}`;
+    function localDateStr(d) {
+      const dt = d || new Date();
+      return dt.getFullYear() + "-" + String(dt.getMonth() + 1).padStart(2, "0") + "-" + String(dt.getDate()).padStart(2, "0");
     }
 
     const todayStr = localDateStr();
@@ -260,8 +258,8 @@
     let state = loadState();
     let lastError = "";
 
-    window.addEventListener("error", (e) => {
-      lastError = `${e.message || "Error"} @ ${e.lineno || 0}`;
+    window.addEventListener("error", function(e) {
+      lastError = (e.message || "Error") + " @ " + (e.lineno || 0);
       updateDiag();
     });
 
@@ -280,13 +278,13 @@
           agenda: Array.isArray(p.agenda) ? p.agenda : cloneDefault().agenda,
           items: Array.isArray(p.items) ? p.items : cloneDefault().items
         };
-      } catch {
+      } catch (err) {
         return cloneDefault();
       }
     }
 
     function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
       applyTheme();
       render();
     }
@@ -297,19 +295,25 @@
       el.textContent = msg;
       el.style.display = "block";
       clearTimeout(showToast._t);
-      showToast._t = setTimeout(() => { el.style.display = "none"; }, 2400);
+      showToast._t = setTimeout(function() { el.style.display = "none"; }, 2400);
     }
 
     function escapeHtml(str) {
       return String(str || "")
-        .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+        .split("&").join("&amp;")
+        .split("<").join("&lt;")
+        .split(">").join("&gt;")
+        .split('"').join("&quot;");
     }
 
     function escapeIcs(str) {
       return String(str || "")
-        .split("\").join("\\").split(";").join("\;").split(",").join("\,")
+        .split("\").join("\\")
+        .split(";").join("\;")
+        .split(",").join("\,")
         .split("
-").join("\n").split("
+").join("\n")
+        .split("
 ").join("\n");
     }
 
@@ -319,17 +323,17 @@
       const hh = String(tParts[0] || "19").padStart(2, "0");
       const mm = String(tParts[1] || "00").padStart(2, "0");
       const endH = String((Number(hh) + 1) % 24).padStart(2, "0");
-      const nowStamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
+      const nowStamp = new Date().toISOString().split("-").join("").split(":").join("").slice(0, 15) + "Z";
       const lines = [
         "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Gedaan PWA//NL", "BEGIN:VEVENT",
-        `UID:${escapeIcs(ev.uid || `${ev.id}@gedaan.app`)}`,
-        `DTSTAMP:${nowStamp}`,
-        `DTSTART:${dClean}T${hh}${mm}00`,
-        `DTEND:${dClean}T${endH}${mm}00`,
-        `SEQUENCE:${Number(ev.sequence || 0)}`,
-        `SUMMARY:${escapeIcs(ev.title || "Afspraak")}`
+        "UID:" + escapeIcs(ev.uid || (ev.id + "@gedaan.app")),
+        "DTSTAMP:" + nowStamp,
+        "DTSTART:" + dClean + "T" + hh + mm + "00",
+        "DTEND:" + dClean + "T" + endH + mm + "00",
+        "SEQUENCE:" + Number(ev.sequence || 0),
+        "SUMMARY:" + escapeIcs(ev.title || "Afspraak")
       ];
-      if (ev.location) lines.push(`LOCATION:${escapeIcs(ev.location)}`);
+      if (ev.location) lines.push("LOCATION:" + escapeIcs(ev.location));
       lines.push("END:VEVENT", "END:VCALENDAR");
       return lines.join("
 ");
@@ -337,7 +341,7 @@
 
     async function shareOrDownloadIcs(ev) {
       const icsText = buildIcsEvent(ev);
-      const fileName = `${(ev.title || "afspraak").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "afspraak"}.ics`;
+      const fileName = ((ev.title || "afspraak").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "afspraak") + ".ics";
       try {
         if (navigator.share && typeof File !== "undefined") {
           const file = new File([icsText], fileName, { type: "text/calendar" });
@@ -346,19 +350,19 @@
             return;
           }
         }
-      } catch {}
+      } catch (err) {}
       const blob = new Blob([icsText], { type: "text/calendar;charset=utf-8" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url; a.download = fileName;
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
     }
 
     function queueCalendarSync(action, entry) {
       state.pendingCalendarSync.push({
         id: "q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-        action, entryId: entry.id, uid: entry.uid, sequence: Number(entry.sequence || 0),
+        action: action, entryId: entry.id, uid: entry.uid, sequence: Number(entry.sequence || 0),
         status: state.syncConfig.mode === "webhook" && state.syncConfig.webhookUrl ? "wacht op sync" : "ics klaar",
         createdAt: new Date().toISOString()
       });
@@ -372,12 +376,13 @@
       const blocks = normalized.split(/BEGIN:VEVENT/i).slice(1);
       const parsed = [];
       for (let i = 0; i < blocks.length; i++) {
-        const endIdx = blocks[i].search(/END:VEVENT/i);
-        const body = endIdx >= 0 ? blocks[i].slice(0, endIdx) : blocks[i];
+        const block = blocks[i];
+        const endIdx = block.search(/END:VEVENT/i);
+        const body = endIdx >= 0 ? block.slice(0, endIdx) : block;
         const lines = body.split("
 ");
-        const field = (prefix) => {
-          const line = lines.find(l => l.toUpperCase().indexOf(prefix.toUpperCase()) === 0);
+        const field = function(prefix) {
+          const line = lines.find(function(l) { return l.toUpperCase().indexOf(prefix.toUpperCase()) === 0; });
           if (!line) return "";
           const colon = line.indexOf(":");
           return colon < 0 ? "" : line.slice(colon + 1).trim().split("\n").join(" ").split("\,").join(",").split("\;").join(";");
@@ -385,9 +390,9 @@
         const dm = field("DTSTART").match(/(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?/);
         if (!dm) continue;
         parsed.push({
-          uid: field("UID") || `ics-${Date.now()}-${i}`,
-          date: `${dm[1]}-${dm[2]}-${dm[3]}`,
-          time: dm[4] && dm[5] ? `${dm[4]}:${dm[5]}` : "09:00",
+          uid: field("UID") || ("ics-" + Date.now() + "-" + i),
+          date: dm[1] + "-" + dm[2] + "-" + dm[3],
+          time: dm[4] && dm[5] ? (dm[4] + ":" + dm[5]) : "09:00",
           location: field("LOCATION"),
           title: field("SUMMARY") || "Telefoonafspraak"
         });
@@ -399,7 +404,9 @@
       const incoming = parseIcsText(icsText);
       let added = 0;
       for (const ev of incoming) {
-        const exists = state.agenda.some(e => (e.uid && e.uid === ev.uid) || (e.date === ev.date && e.time === ev.time && e.title === ev.title));
+        const exists = state.agenda.some(function(e) {
+          return (e.uid && e.uid === ev.uid) || (e.date === ev.date && e.time === ev.time && e.title === ev.title);
+        });
         if (!exists) {
           state.agenda.push({
             id: "ics_" + Date.now() + "_" + Math.random().toString(36).slice(2, 5),
@@ -409,7 +416,7 @@
           added++;
         }
       }
-      return { total: incoming.length, added };
+      return { total: incoming.length, added: added };
     }
 
     async function updateDiag() {
@@ -418,9 +425,9 @@
       const standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
       let swCount = 0;
       if ("serviceWorker" in navigator) {
-        try { swCount = (await navigator.serviceWorker.getRegistrations()).length; } catch {}
+        try { swCount = (await navigator.serviceWorker.getRegistrations()).length; } catch (err) {}
       }
-      el.textContent = `PWA: ${standalone ? "standalone" : "browser"} • SW: ${swCount} • Online: ${navigator.onLine ? "ja" : "nee"} • Fout: ${lastError || "geen"}`;
+      el.textContent = "PWA: " + (standalone ? "standalone" : "browser") + " • SW: " + swCount + " • Online: " + (navigator.onLine ? "ja" : "nee") + " • Fout: " + (lastError || "geen");
     }
 
     function applyTheme() {
@@ -429,7 +436,7 @@
       document.body.classList.toggle("density-compact", state.density === "compact");
       document.body.classList.remove("card-rounded", "card-sharp", "card-minimal");
       document.body.classList.add(state.cardStyle);
-      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      const setVal = function(id, v) { const el = document.getElementById(id); if (el) el.value = v; };
       setVal("cardStyle", state.cardStyle);
       setVal("densitySel", state.density);
       setVal("syncMode", state.syncConfig.mode);
@@ -437,12 +444,12 @@
       const sub = document.getElementById("subStatus");
       if (sub) {
         const qCount = state.pendingCalendarSync.length;
-        sub.textContent = (state.pro ? "Pro actief" : "Gratis basis") + (qCount ? ` • ${qCount} in wachtrij` : " • Lokaal");
+        sub.textContent = (state.pro ? "Pro actief" : "Gratis basis") + (qCount ? (" • " + qCount + " in wachtrij") : " • Lokaal");
       }
       const qs = document.getElementById("syncQueueSummary");
       if (qs) {
         qs.textContent = state.pendingCalendarSync.length
-          ? `Wachtrij (${state.pendingCalendarSync.length}): ` + state.pendingCalendarSync.slice(-3).map(q => `${q.action} (${q.status})`).join(" • ")
+          ? ("Wachtrij (" + state.pendingCalendarSync.length + "): " + state.pendingCalendarSync.slice(-3).map(function(q) { return q.action + " (" + q.status + ")"; }).join(" • "))
           : "Geen openstaande sync-items.";
       }
       renderOrderControls();
@@ -453,33 +460,30 @@
       const list = document.getElementById("orderList");
       if (!list) return;
       const labels = { calendar: "Maandoverzicht", main: "Tabs (Vandaag / Agenda / Samen)" };
-      list.innerHTML = state.sectionOrder.map((key, idx) => `
-        <div class="order-row">
-          <span>${escapeHtml(labels[key] || key)}</span>
-          <div class="row">
-            <button type="button" class="small" data-move="${idx}:-1" ${idx === 0 ? "disabled" : ""}>▲</button>
-            <button type="button" class="small" data-move="${idx}:1" ${idx === state.sectionOrder.length - 1 ? "disabled" : ""}>▼</button>
-          </div>
-        </div>
-      `).join("");
-      list.querySelectorAll("[data-move]").forEach(btn => {
-        btn.onclick = () => {
-          const [idxStr, dirStr] = btn.dataset.move.split(":");
-          const idx = Number(idxStr), target = idx + Number(dirStr);
+      list.innerHTML = state.sectionOrder.map(function(key, idx) {
+        return '<div class="order-row"><span>' + escapeHtml(labels[key] || key) + '</span><div class="row">' +
+          '<button type="button" class="small" data-move="' + idx + ':-1" ' + (idx === 0 ? "disabled" : "") + '>▲</button>' +
+          '<button type="button" class="small" data-move="' + idx + ':1" ' + (idx === state.sectionOrder.length - 1 ? "disabled" : "") + '>▼</button>' +
+          '</div></div>';
+      }).join("");
+      list.querySelectorAll("[data-move]").forEach(function(btn) {
+        btn.onclick = function() {
+          const parts = btn.dataset.move.split(":");
+          const idx = Number(parts[0]), target = idx + Number(parts[1]);
           if (target < 0 || target >= state.sectionOrder.length) return;
-          const arr = [...state.sectionOrder];
-          [arr[idx], arr[target]] = [arr[target], arr[idx]];
+          const arr = state.sectionOrder.slice();
+          const tmp = arr[idx]; arr[idx] = arr[target]; arr[target] = tmp;
           state.sectionOrder = arr; saveState();
         };
       });
     }
 
     function dateHasEvents(ds) {
-      return state.agenda.some(e => e.date === ds) || state.items.some(i => i.date === ds);
+      return state.agenda.some(function(e) { return e.date === ds; }) || state.items.some(function(i) { return i.date === ds; });
     }
 
     function dateHasConflict(ds) {
-      return state.agenda.filter(e => e.date === ds).length > 1;
+      return state.agenda.filter(function(e) { return e.date === ds; }).length > 1;
     }
 
     function buildCalendarCard() {
@@ -489,51 +493,45 @@
       const startOffset = (new Date(y, m, 1).getDay() + 6) % 7;
       const daysInMonth = new Date(y, m + 1, 0).getDate();
 
-      let cells = DOW.map(d => `<div class="cal-dow">${d}</div>`).join("");
-      for (let i = 0; i < startOffset; i++) cells += `<div class="cal-day empty"></div>`;
+      let cells = DOW.map(function(d) { return '<div class="cal-dow">' + d + '</div>'; }).join("");
+      for (let i = 0; i < startOffset; i++) cells += '<div class="cal-day empty"></div>';
       for (let day = 1; day <= daysInMonth; day++) {
-        const ds = `${y}-${String(m + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+        const ds = y + "-" + String(m + 1).padStart(2, "0") + "-" + String(day).padStart(2, "0");
         const cls = ["cal-day"];
         if (ds === todayStr) cls.push("today");
         if (ds === state.selectedDate) cls.push("selected");
         const dots = [];
-        if (dateHasEvents(ds)) dots.push(`<span class="dot"></span>`);
-        if (dateHasConflict(ds)) dots.push(`<span class="dot warn"></span>`);
-        cells += `<button type="button" class="${cls.join(" ")}" data-caldate="${ds}"><span>${day}</span><span class="dots">${dots.join("")}</span></button>`;
+        if (dateHasEvents(ds)) dots.push('<span class="dot"></span>');
+        if (dateHasConflict(ds)) dots.push('<span class="dot warn"></span>');
+        cells += '<button type="button" class="' + cls.join(" ") + '" data-caldate="' + ds + '"><span>' + day + '</span><span class="dots">' + dots.join("") + '</span></button>';
       }
 
-      const dayAgenda = state.agenda.filter(e => e.date === state.selectedDate);
-      card.innerHTML = `
-        <div class="cal-head">
-          <strong>${MONTHS[m]} ${y}</strong>
-          <div class="row">
-            <button type="button" class="small" id="calPrev">‹</button>
-            <button type="button" class="small" id="calToday">Vandaag</button>
-            <button type="button" class="small" id="calNext">›</button>
-            <button type="button" class="small" id="calToggle">${state.calCollapsed ? "Uit" : "In"}</button>
-          </div>
-        </div>
-        ${state.calCollapsed ? `<div class="muted">Geselecteerd: ${escapeHtml(state.selectedDate)} (${dayAgenda.length} afspraken)</div>` : `
-          <div class="cal-grid">${cells}</div>
-          <div class="muted" style="margin-top:8px;">
-            <strong>${escapeHtml(state.selectedDate)}:</strong> ${dayAgenda.length ? dayAgenda.map(e => `${escapeHtml(e.time)} ${escapeHtml(e.title)}`).join(" • ") : "Geen afspraken"}
-          </div>
-        `}
-      `;
-      card.querySelector("#calPrev").onclick = () => { if (state.calMonth === 0) { state.calMonth = 11; state.calYear--; } else state.calMonth--; saveState(); };
-      card.querySelector("#calNext").onclick = () => { if (state.calMonth === 11) { state.calMonth = 0; state.calYear++; } else state.calMonth++; saveState(); };
-      card.querySelector("#calToday").onclick = () => { const n = new Date(); state.calYear = n.getFullYear(); state.calMonth = n.getMonth(); state.selectedDate = todayStr; saveState(); };
-      card.querySelector("#calToggle").onclick = () => { state.calCollapsed = !state.calCollapsed; saveState(); };
-      card.querySelectorAll("[data-caldate]").forEach(btn => { btn.onclick = () => { state.selectedDate = btn.dataset.caldate; saveState(); }; });
+      const dayAgenda = state.agenda.filter(function(e) { return e.date === state.selectedDate; });
+      card.innerHTML =
+        '<div class="cal-head"><strong>' + MONTHS[m] + ' ' + y + '</strong><div class="row">' +
+        '<button type="button" class="small" id="calPrev">‹</button>' +
+        '<button type="button" class="small" id="calToday">Vandaag</button>' +
+        '<button type="button" class="small" id="calNext">›</button>' +
+        '<button type="button" class="small" id="calToggle">' + (state.calCollapsed ? "Uit" : "In") + '</button>' +
+        '</div></div>' +
+        (state.calCollapsed
+          ? '<div class="muted">Geselecteerd: ' + escapeHtml(state.selectedDate) + ' (' + dayAgenda.length + ' afspraken)</div>'
+          : '<div class="cal-grid">' + cells + '</div><div class="muted" style="margin-top:8px;"><strong>' + escapeHtml(state.selectedDate) + ':</strong> ' + (dayAgenda.length ? dayAgenda.map(function(e) { return escapeHtml(e.time) + " " + escapeHtml(e.title); }).join(" • ") : "Geen afspraken") + '</div>');
+
+      card.querySelector("#calPrev").onclick = function() { if (state.calMonth === 0) { state.calMonth = 11; state.calYear--; } else state.calMonth--; saveState(); };
+      card.querySelector("#calNext").onclick = function() { if (state.calMonth === 11) { state.calMonth = 0; state.calYear++; } else state.calMonth++; saveState(); };
+      card.querySelector("#calToday").onclick = function() { const n = new Date(); state.calYear = n.getFullYear(); state.calMonth = n.getMonth(); state.selectedDate = todayStr; saveState(); };
+      card.querySelector("#calToggle").onclick = function() { state.calCollapsed = !state.calCollapsed; saveState(); };
+      card.querySelectorAll("[data-caldate]").forEach(function(btn) { btn.onclick = function() { state.selectedDate = btn.dataset.caldate; saveState(); }; });
       return card;
     }
 
     function syncToAgenda(item, labelDate, labelTime, extraTag, locationStr) {
-      const idx = state.agenda.findIndex(e => e.sourceId === item.id);
+      const idx = state.agenda.findIndex(function(e) { return e.sourceId === item.id; });
       const prevSeq = idx >= 0 ? Number(state.agenda[idx].sequence || 0) : -1;
       const entry = {
         id: idx >= 0 ? state.agenda[idx].id : "a_" + Date.now(),
-        uid: idx >= 0 ? state.agenda[idx].uid : `gedaan-${item.id}@local`,
+        uid: idx >= 0 ? state.agenda[idx].uid : ("gedaan-" + item.id + "@local"),
         sequence: prevSeq + 1, sourceId: item.id, date: labelDate, time: labelTime || "19:00",
         location: locationStr || item.location || "", title: item.title, tag: extraTag || item.group, source: "samen"
       };
@@ -545,28 +543,26 @@
 
     function whatsappText(item) {
       if (item.kind === "training") {
-        const yes = Object.entries(item.attendance).filter(([, v]) => v === "yes").map(([k]) => k);
-        const no = Object.entries(item.attendance).filter(([, v]) => v === "no").map(([k]) => k);
-        return [`${item.title} (${item.group}) - ${item.date}`, `Verzamelen: ${item.gatherTime} | Start: ${item.startTime} | ${item.location}`, `Aanwezig (${yes.length}): ${yes.join(", ") || "-"}`, `Afwezig (${no.length}): ${no.join(", ") || "-"}`].join("
+        const yes = Object.entries(item.attendance).filter(function(kv) { return kv[1] === "yes"; }).map(function(kv) { return kv[0]; });
+        const no = Object.entries(item.attendance).filter(function(kv) { return kv[1] === "no"; }).map(function(kv) { return kv[0]; });
+        return [item.title + " (" + item.group + ") - " + item.date, "Verzamelen: " + item.gatherTime + " | Start: " + item.startTime + " | " + item.location, "Aanwezig (" + yes.length + "): " + (yes.join(", ") || "-"), "Afwezig (" + no.length + "): " + (no.join(", ") || "-")].join("
 ");
       }
-      if (item.kind === "poll") return `${item.title} (${item.group})
-` + item.options.map(o => `- ${o.label}: ${o.votes.length} stemmen`).join("
+      if (item.kind === "poll") return item.title + " (" + item.group + ")
+" + item.options.map(function(o) { return "- " + o.label + ": " + o.votes.length + " stemmen"; }).join("
 ");
-      return `${item.title} (${item.group}) op ${item.date} om ${item.time}`;
+      return item.title + " (" + item.group + ") op " + item.date + " om " + item.time;
     }
 
     function buildMainBlock() {
       const wrap = document.createElement("div");
-      wrap.innerHTML = `
-        <nav class="tabs" style="margin-bottom:var(--gap);">
-          <button class="tab ${state.tab === "vandaag" ? "active" : ""}" type="button" data-tab="vandaag">Vandaag</button>
-          <button class="tab ${state.tab === "agenda" ? "active" : ""}" type="button" data-tab="agenda">Agenda</button>
-          <button class="tab ${state.tab === "samen" ? "active" : ""}" type="button" data-tab="samen">Samen</button>
-        </nav>
-        <main id="view"></main>
-      `;
-      wrap.querySelectorAll(".tab").forEach(t => { t.onclick = () => { state.tab = t.dataset.tab; saveState(); }; });
+      wrap.innerHTML =
+        '<nav class="tabs" style="margin-bottom:var(--gap);">' +
+        '<button class="tab ' + (state.tab === "vandaag" ? "active" : "") + '" type="button" data-tab="vandaag">Vandaag</button>' +
+        '<button class="tab ' + (state.tab === "agenda" ? "active" : "") + '" type="button" data-tab="agenda">Agenda</button>' +
+        '<button class="tab ' + (state.tab === "samen" ? "active" : "") + '" type="button" data-tab="samen">Samen</button>' +
+        '</nav><main id="view"></main>';
+      wrap.querySelectorAll(".tab").forEach(function(t) { t.onclick = function() { state.tab = t.dataset.tab; saveState(); }; });
       const view = wrap.querySelector("#view");
       if (state.tab === "vandaag") renderVandaag(view);
       if (state.tab === "agenda") renderAgenda(view);
@@ -578,151 +574,79 @@
       const container = document.getElementById("sectionsWrap");
       if (!container) return;
       container.innerHTML = "";
-      state.sectionOrder.forEach(sec => {
+      state.sectionOrder.forEach(function(sec) {
         if (sec === "calendar") container.appendChild(buildCalendarCard());
         if (sec === "main") container.appendChild(buildMainBlock());
       });
     }
 
     function renderVandaag(view) {
-      const doneCount = state.habits.filter(h => h.doneAt).length;
+      const doneCount = state.habits.filter(function(h) { return h.doneAt; }).length;
       const pct = state.habits.length ? Math.round((doneCount / state.habits.length) * 100) : 0;
-      const list = state.onlyOpen ? state.habits.filter(h => !h.doneAt) : state.habits;
-      view.innerHTML = `
-        <div class="card" style="margin-bottom:var(--gap);">
-          <div class="between">
-            <strong>${doneCount} van ${state.habits.length} klaar</strong>
-            <div class="row">
-              <button id="toggleOpen" type="button" class="small">${state.onlyOpen ? "Toon alles" : "Alleen open"}</button>
-              <button id="resetDay" type="button" class="small">Nieuwe dag</button>
-            </div>
-          </div>
-          <div class="bar"><div style="width:${pct}%"></div></div>
-          ${list.map(h => `
-            <div class="check-item">
-              <div>
-                <div class="row"><strong>${escapeHtml(h.title)}</strong><span class="pill streak">🔥 ${Number(h.streak || 0)}</span></div>
-                <div class="muted">${escapeHtml(h.cadence)}</div>
-              </div>
-              <button type="button" class="${h.doneAt ? "active" : "primary"}" data-habit="${escapeHtml(h.id)}">${h.doneAt ? "Gedaan " + escapeHtml(h.doneAt) : "Check"}</button>
-            </div>
-          `).join("") || `<div class="muted">Alles is vandaag al afgevinkt.</div>`}
-        </div>
-        <div class="card">
-          <strong>Nieuwe check</strong>
-          <div class="grid-form">
-            <input id="habitTitle" placeholder="Bijv. Deur op slot" />
-            <select id="habitCadence"><option>Dagelijks</option><option>Wekelijks</option><option>Elke 14 dagen</option><option>Maandelijks</option></select>
-            <button class="primary full" id="addHabit" type="button">Toevoegen</button>
-          </div>
-        </div>
-      `;
-      view.querySelector("#toggleOpen").onclick = () => { state.onlyOpen = !state.onlyOpen; saveState(); };
-      view.querySelector("#resetDay").onclick = () => { state.habits.forEach(h => { h.doneAt = ""; }); showToast("Dag gereset"); saveState(); };
-      view.querySelectorAll("[data-habit]").forEach(btn => {
-        btn.onclick = () => {
-          const h = state.habits.find(x => x.id === btn.dataset.habit);
+      const list = state.onlyOpen ? state.habits.filter(function(h) { return !h.doneAt; }) : state.habits;
+      view.innerHTML =
+        '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>' + doneCount + ' van ' + state.habits.length + ' klaar</strong><div class="row">' +
+        '<button id="toggleOpen" type="button" class="small">' + (state.onlyOpen ? "Toon alles" : "Alleen open") + '</button>' +
+        '<button id="resetDay" type="button" class="small">Nieuwe dag</button></div></div><div class="bar"><div style="width:' + pct + '%"></div></div>' +
+        (list.map(function(h) {
+          return '<div class="check-item"><div><div class="row"><strong>' + escapeHtml(h.title) + '</strong><span class="pill streak">🔥 ' + Number(h.streak || 0) + '</span></div><div class="muted">' + escapeHtml(h.cadence) + '</div></div>' +
+            '<button type="button" class="' + (h.doneAt ? "active" : "primary") + '" data-habit="' + escapeHtml(h.id) + '">' + (h.doneAt ? ("Gedaan " + escapeHtml(h.doneAt)) : "Check") + '</button></div>';
+        }).join("") || '<div class="muted">Alles is vandaag al afgevinkt.</div>') +
+        '</div><div class="card"><strong>Nieuwe check</strong><div class="grid-form"><input id="habitTitle" placeholder="Bijv. Deur op slot" /><select id="habitCadence"><option>Dagelijks</option><option>Wekelijks</option><option>Elke 14 dagen</option><option>Maandelijks</option></select><button class="primary full" id="addHabit" type="button">Toevoegen</button></div></div>';
+      view.querySelector("#toggleOpen").onclick = function() { state.onlyOpen = !state.onlyOpen; saveState(); };
+      view.querySelector("#resetDay").onclick = function() { state.habits.forEach(function(h) { h.doneAt = ""; }); showToast("Dag gereset"); saveState(); };
+      view.querySelectorAll("[data-habit]").forEach(function(btn) {
+        btn.onclick = function() {
+          const h = state.habits.find(function(x) { return x.id === btn.dataset.habit; });
           if (!h) return;
           if (h.doneAt) { h.doneAt = ""; h.streak = Math.max(0, Number(h.streak || 0) - 1); }
           else { h.doneAt = new Date().toTimeString().slice(0, 5); h.streak = Number(h.streak || 0) + 1; }
           saveState();
         };
       });
-      view.querySelector("#addHabit").onclick = () => {
+      view.querySelector("#addHabit").onclick = function() {
         const title = view.querySelector("#habitTitle").value.trim();
         if (!title) return;
-        state.habits.push({ id: "h_" + Date.now(), title, cadence: view.querySelector("#habitCadence").value, doneAt: "", streak: 0 });
+        state.habits.push({ id: "h_" + Date.now(), title: title, cadence: view.querySelector("#habitCadence").value, doneAt: "", streak: 0 });
         saveState();
       };
     }
 
     function renderAgenda(view) {
-      const items = state.agenda.filter(e => e.date === state.selectedDate);
-      view.innerHTML = `
-        <div class="card" style="margin-bottom:var(--gap);">
-          <div class="between">
-            <strong>Dagplanner (${escapeHtml(state.selectedDate)})</strong>
-            <div class="row">
-              <input type="date" id="agendaDate" value="${escapeHtml(state.selectedDate)}" />
-              <label class="row small" style="border:1px solid var(--border);border-radius:10px;padding:6px 10px;cursor:pointer;">
-                Import .ics
-                <input type="file" id="icsInput" accept=".ics,text/calendar" style="display:none;" />
-              </label>
-            </div>
-          </div>
-          <div style="margin-top:10px;">
-            ${items.map(e => {
-              const isEditing = state.editingAgendaId === e.id;
-              return `
-                <div class="agenda-item">
-                  <div style="flex:1;min-width:190px;">
-                    <div><strong>${escapeHtml(e.time)}</strong> • ${escapeHtml(e.title)} <span class="pill">${escapeHtml(e.tag)}</span></div>
-                    <div class="muted">${e.location ? escapeHtml(e.location) + " • " : ""}seq ${Number(e.sequence || 0)}</div>
-                  </div>
-                  <div class="row">
-                    <button type="button" class="small" data-edit-ag="${escapeHtml(e.id)}">Bewerk</button>
-                    <button type="button" class="small" data-ics-ag="${escapeHtml(e.id)}">.ics</button>
-                    <button type="button" class="small danger" data-del-ag="${escapeHtml(e.id)}">×</button>
-                  </div>
-                  ${isEditing ? `
-                    <div class="edit-box full">
-                      <div class="grid-form">
-                        <input id="edTitle" value="${escapeHtml(e.title)}" />
-                        <input type="date" id="edDate" value="${escapeHtml(e.date)}" />
-                        <input type="time" id="edTime" value="${escapeHtml(e.time)}" />
-                        <input id="edLoc" value="${escapeHtml(e.location || "")}" placeholder="Locatie" />
-                        <button type="button" class="primary" id="saveEditAg">Opslaan + .ics</button>
-                        <button type="button" id="cancelEditAg">Annuleren</button>
-                      </div>
-                    </div>
-                  ` : ""}
-                </div>
-              `;
-            }).join("") || `<div class="muted" style="padding:10px 0;">Geen afspraken op deze dag.</div>`}
-          </div>
-        </div>
-        <div class="card">
-          <strong>Nieuwe afspraak</strong>
-          <div class="grid-form">
-            <input type="time" id="agTime" value="10:00" />
-            <input id="agTitle" placeholder="Titel afspraak" />
-            <input id="agLoc" class="full" placeholder="Locatie (optioneel)" />
-            <button class="primary full" id="addAg" type="button">Opslaan + .ics</button>
-          </div>
-        </div>
-      `;
-      view.querySelector("#agendaDate").onchange = e => { state.selectedDate = e.target.value; saveState(); };
-      view.querySelector("#icsInput").onchange = async e => {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
+      const items = state.agenda.filter(function(e) { return e.date === state.selectedDate; });
+      view.innerHTML =
+        '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>Dagplanner (' + escapeHtml(state.selectedDate) + ')</strong><div class="row">' +
+        '<input type="date" id="agendaDate" value="' + escapeHtml(state.selectedDate) + '" />' +
+        '<label class="row small" style="border:1px solid var(--border);border-radius:10px;padding:6px 10px;cursor:pointer;">Import .ics<input type="file" id="icsInput" accept=".ics,text/calendar" style="display:none;" /></label></div></div><div style="margin-top:10px;">' +
+        (items.map(function(e) {
+          const isEditing = state.editingAgendaId === e.id;
+          return '<div class="agenda-item"><div style="flex:1;min-width:190px;"><div><strong>' + escapeHtml(e.time) + '</strong> • ' + escapeHtml(e.title) + ' <span class="pill">' + escapeHtml(e.tag) + '</span></div>' +
+            '<div class="muted">' + (e.location ? escapeHtml(e.location) + " • " : "") + 'seq ' + Number(e.sequence || 0) + '</div></div>' +
+            '<div class="row"><button type="button" class="small" data-edit-ag="' + escapeHtml(e.id) + '">Bewerk</button><button type="button" class="small" data-ics-ag="' + escapeHtml(e.id) + '">.ics</button><button type="button" class="small danger" data-del-ag="' + escapeHtml(e.id) + '">×</button></div>' +
+            (isEditing ? '<div class="edit-box full"><div class="grid-form"><input id="edTitle" value="' + escapeHtml(e.title) + '" /><input type="date" id="edDate" value="' + escapeHtml(e.date) + '" /><input type="time" id="edTime" value="' + escapeHtml(e.time) + '" /><input id="edLoc" value="' + escapeHtml(e.location || "") + '" placeholder="Locatie" /><button type="button" class="primary" id="saveEditAg">Opslaan + .ics</button><button type="button" id="cancelEditAg">Annuleren</button></div></div>' : '') +
+            '</div>';
+        }).join("") || '<div class="muted" style="padding:10px 0;">Geen afspraken op deze dag.</div>') +
+        '</div></div><div class="card"><strong>Nieuwe afspraak</strong><div class="grid-form"><input type="time" id="agTime" value="10:00" /><input id="agTitle" placeholder="Titel afspraak" /><input id="agLoc" class="full" placeholder="Locatie (optioneel)" /><button class="primary full" id="addAg" type="button">Opslaan + .ics</button></div></div>';
+
+      view.querySelector("#agendaDate").onchange = function(e) { state.selectedDate = e.target.value; saveState(); };
+      view.querySelector("#icsInput").onchange = async function(e) {
+        const file = e.target.files && e.target.files[0]; if (!file) return;
         const res = importIcsEvents(await file.text());
-        showToast(`.ics: ${res.added} nieuw van ${res.total}`); saveState();
+        showToast(".ics: " + res.added + " nieuw van " + res.total); saveState();
       };
-      view.querySelector("#addAg").onclick = async () => {
-        const title = view.querySelector("#agTitle").value.trim();
-        if (!title) return;
-        const entry = {
-          id: "a_" + Date.now(), uid: `gedaan-${Date.now()}@local`, sequence: 0,
-          date: state.selectedDate, time: view.querySelector("#agTime").value || "10:00",
-          location: view.querySelector("#agLoc").value.trim(), title, tag: "Eigen", source: "local"
-        };
+      view.querySelector("#addAg").onclick = async function() {
+        const title = view.querySelector("#agTitle").value.trim(); if (!title) return;
+        const entry = { id: "a_" + Date.now(), uid: "gedaan-" + Date.now() + "@local", sequence: 0, date: state.selectedDate, time: view.querySelector("#agTime").value || "10:00", location: view.querySelector("#agLoc").value.trim(), title: title, tag: "Eigen", source: "local" };
         state.agenda.push(entry); queueCalendarSync("create", entry); saveState();
         await shareOrDownloadIcs(entry); showToast("Opgeslagen & .ics klaar");
       };
-      view.querySelectorAll("[data-ics-ag]").forEach(b => {
-        b.onclick = async () => { const ev = state.agenda.find(x => x.id === b.dataset.icsAg); if (ev) { await shareOrDownloadIcs(ev); showToast(".ics klaar"); } };
-      });
-      view.querySelectorAll("[data-del-ag]").forEach(b => {
-        b.onclick = () => { state.agenda = state.agenda.filter(x => x.id !== b.dataset.delAg); showToast("Verwijderd"); saveState(); };
-      });
-      view.querySelectorAll("[data-edit-ag]").forEach(b => {
-        b.onclick = () => { state.editingAgendaId = state.editingAgendaId === b.dataset.editAg ? null : b.dataset.editAg; saveState(); };
-      });
+      view.querySelectorAll("[data-ics-ag]").forEach(function(b) { b.onclick = async function() { const ev = state.agenda.find(function(x) { return x.id === b.dataset.icsAg; }); if (ev) { await shareOrDownloadIcs(ev); showToast(".ics klaar"); } }; });
+      view.querySelectorAll("[data-del-ag]").forEach(function(b) { b.onclick = function() { state.agenda = state.agenda.filter(function(x) { return x.id !== b.dataset.delAg; }); showToast("Verwijderd"); saveState(); }; });
+      view.querySelectorAll("[data-edit-ag]").forEach(function(b) { b.onclick = function() { state.editingAgendaId = state.editingAgendaId === b.dataset.editAg ? null : b.dataset.editAg; saveState(); }; });
       const saveBtn = view.querySelector("#saveEditAg");
       if (saveBtn) {
-        saveBtn.onclick = async () => {
-          const ev = state.agenda.find(x => x.id === state.editingAgendaId);
-          if (!ev) return;
+        saveBtn.onclick = async function() {
+          const ev = state.agenda.find(function(x) { return x.id === state.editingAgendaId; }); if (!ev) return;
           ev.title = view.querySelector("#edTitle").value.trim() || ev.title;
           ev.date = view.querySelector("#edDate").value || ev.date;
           ev.time = view.querySelector("#edTime").value || ev.time;
@@ -734,188 +658,141 @@
         };
       }
       const cancelBtn = view.querySelector("#cancelEditAg");
-      if (cancelBtn) cancelBtn.onclick = () => { state.editingAgendaId = null; saveState(); };
+      if (cancelBtn) cancelBtn.onclick = function() { state.editingAgendaId = null; saveState(); };
     }
 
     function renderSamen(view) {
       const k = state.createKind;
-      view.innerHTML = `
-        <div class="card" style="margin-bottom:var(--gap);">
-          <div class="between">
-            <strong>Actief lid</strong>
-            <select id="memberSel">${MEMBERS.map(m => `<option ${m === state.activeMember ? "selected" : ""}>${escapeHtml(m)}</option>`).join("")}</select>
-          </div>
-        </div>
+      let html =
+        '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>Actief lid</strong><select id="memberSel">' +
+        MEMBERS.map(function(m) { return '<option ' + (m === state.activeMember ? "selected" : "") + '>' + escapeHtml(m) + '</option>'; }).join("") +
+        '</select></div></div>' +
+        '<div class="card" style="margin-bottom:var(--gap);"><strong>Nieuw voorstel / poll / training</strong><div class="grid-form">' +
+        '<select id="newKind"><option value="proposal" ' + (k === "proposal" ? "selected" : "") + '>Voorstel (1 datum)</option><option value="poll" ' + (k === "poll" ? "selected" : "") + '>Poll (meerdere data)</option><option value="training" ' + (k === "training" ? "selected" : "") + '>Training</option></select>' +
+        '<input id="newGroup" placeholder="Groep (bijv. Familie)" value="Familie" /><input id="newTitle" class="full" placeholder="Titel (bijv. Zondagse lunch)" />' +
+        (k === "poll"
+          ? '<input id="newOpt1" placeholder="Optie 1 (bijv. Za 14 nov)" /><input id="newOpt1Date" type="date" value="' + escapeHtml(state.selectedDate) + '" /><input id="newOpt2" placeholder="Optie 2 (bijv. Zo 15 nov)" /><input id="newOpt2Date" type="date" value="' + escapeHtml(state.selectedDate) + '" />'
+          : '<input id="newDate" type="date" value="' + escapeHtml(state.selectedDate) + '" /><input id="newTime" type="time" value="19:00" /><input id="newLoc" class="full" placeholder="Locatie (optioneel)" />') +
+        '<button class="primary full" id="addItem" type="button">Plaatsen in Samen</button></div></div>';
 
-        <div class="card" style="margin-bottom:var(--gap);">
-          <strong>Nieuw voorstel / poll / training</strong>
-          <div class="grid-form">
-            <select id="newKind">
-              <option value="proposal" ${k === "proposal" ? "selected" : ""}>Voorstel (1 datum)</option>
-              <option value="poll" ${k === "poll" ? "selected" : ""}>Poll (meerdere data)</option>
-              <option value="training" ${k === "training" ? "selected" : ""}>Training</option>
-            </select>
-            <input id="newGroup" placeholder="Groep (bijv. Familie)" value="Familie" />
-            <input id="newTitle" class="full" placeholder="Titel (bijv. Zondagse lunch)" />
-            ${k === "poll" ? `
-              <input id="newOpt1" placeholder="Optie 1 (bijv. Za 14 nov)" />
-              <input id="newOpt1Date" type="date" value="${escapeHtml(state.selectedDate)}" />
-              <input id="newOpt2" placeholder="Optie 2 (bijv. Zo 15 nov)" />
-              <input id="newOpt2Date" type="date" value="${escapeHtml(state.selectedDate)}" />
-            ` : `
-              <input id="newDate" type="date" value="${escapeHtml(state.selectedDate)}" />
-              <input id="newTime" type="time" value="19:00" />
-              <input id="newLoc" class="full" placeholder="Locatie (optioneel)" />
-            `}
-            <button class="primary full" id="addItem" type="button">Plaatsen in Samen</button>
-          </div>
-        </div>
+      html += state.items.map(function(item) {
+        const phoneConflicts = item.date ? state.agenda.filter(function(e) { return e.date === item.date && e.sourceId !== item.id; }).length : 0;
+        if (item.kind === "training") {
+          const yesCount = Object.values(item.attendance).filter(function(v) { return v === "yes"; }).length;
+          return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>' + escapeHtml(item.title) + '</strong><span class="pill">' + escapeHtml(item.group) + ' • Training</span></div>' +
+            '<div class="muted" style="margin:4px 0 8px;">' + escapeHtml(item.date) + ' • Verzamelen ' + escapeHtml(item.gatherTime) + ' • Start ' + escapeHtml(item.startTime) + ' • ' + escapeHtml(item.location) + '</div>' +
+            '<div class="row" style="margin-bottom:6px;"><span class="muted">Aanwezig: ' + yesCount + ' (min. ' + item.minAttendees + ')</span>' + (phoneConflicts ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
+            '<div class="row">' + ["yes", "maybe", "no"].map(function(st) { return '<button type="button" class="' + (item.attendance[state.activeMember] === st ? "active" : "") + '" data-att="' + escapeHtml(item.id) + ':' + st + '">' + (st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig") + '</button>'; }).join("") +
+            '<button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="primary" data-conf-tr="' + escapeHtml(item.id) + '">' + (item.confirmed ? "Bijgewerkt + .ics" : "In agenda") + '</button></div></div>';
+        }
+        if (item.kind === "poll") {
+          const best = item.options.slice().sort(function(a, b) { return b.votes.length - a.votes.length; })[0];
+          return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>' + escapeHtml(item.title) + '</strong><span class="pill">' + escapeHtml(item.group) + ' • Poll</span></div>' +
+            item.options.map(function(o) { return '<div class="check-item"><span>' + escapeHtml(o.label) + (o.id === best.id ? ' <span class="pill">Beste optie</span>' : '') + '</span><button type="button" class="' + (o.votes.indexOf(state.activeMember) >= 0 ? "active" : "") + '" data-poll="' + escapeHtml(item.id) + ':' + escapeHtml(o.id) + '">Stem (' + o.votes.length + ')</button></div>'; }).join("") +
+            '<div class="row" style="margin-top:8px;"><button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="primary" data-conf-poll="' + escapeHtml(item.id) + '">' + (item.confirmed ? "In agenda" : "Definitief maken") + '</button></div></div>';
+        }
+        return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>' + escapeHtml(item.title) + '</strong><span class="pill">' + escapeHtml(item.group) + ' • 1 datum</span></div>' +
+          '<div class="row" style="margin:4px 0 8px;"><span class="muted">' + escapeHtml(item.date) + ' om ' + escapeHtml(item.time) + '</span>' + (phoneConflicts ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
+          '<div class="row">' + ["yes", "maybe", "no"].map(function(st) { return '<button type="button" class="' + (item.votes[state.activeMember] === st ? "active" : "") + '" data-prop="' + escapeHtml(item.id) + ':' + st + '">' + (st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet") + '</button>'; }).join("") +
+          '<button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="primary" data-conf-prop="' + escapeHtml(item.id) + '">' + (item.confirmed ? "In agenda" : "Definitief maken") + '</button></div></div>';
+      }).join("");
 
-        ${state.items.map(item => {
-          const phoneConflicts = item.date ? state.agenda.filter(e => e.date === item.date && e.sourceId !== item.id).length : 0;
-          if (item.kind === "training") {
-            const yesCount = Object.values(item.attendance).filter(v => v === "yes").length;
-            return `
-              <div class="card" style="margin-bottom:var(--gap);">
-                <div class="between"><strong>${escapeHtml(item.title)}</strong><span class="pill">${escapeHtml(item.group)} • Training</span></div>
-                <div class="muted" style="margin:4px 0 8px;">${escapeHtml(item.date)} • Verzamelen ${escapeHtml(item.gatherTime)} • Start ${escapeHtml(item.startTime)} • ${escapeHtml(item.location)}</div>
-                <div class="row" style="margin-bottom:6px;"><span class="muted">Aanwezig: ${yesCount} (min. ${item.minAttendees})</span>${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}</div>
-                <div class="row">
-                  ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.attendance[state.activeMember] === st ? "active" : ""}" data-att="${escapeHtml(item.id)}:${st}">${st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig"}</button>`).join("")}
-                  <button type="button" data-wa="${escapeHtml(item.id)}">WhatsApp</button>
-                  <button type="button" class="primary" data-conf-tr="${escapeHtml(item.id)}">${item.confirmed ? "Bijgewerkt + .ics" : "In agenda"}</button>
-                </div>
-              </div>`;
-          }
-          if (item.kind === "poll") {
-            const best = [...item.options].sort((a, b) => b.votes.length - a.votes.length)[0];
-            return `
-              <div class="card" style="margin-bottom:var(--gap);">
-                <div class="between"><strong>${escapeHtml(item.title)}</strong><span class="pill">${escapeHtml(item.group)} • Poll</span></div>
-                ${item.options.map(o => `
-                  <div class="check-item">
-                    <span>${escapeHtml(o.label)} ${o.id === best.id ? '<span class="pill">Beste optie</span>' : ""}</span>
-                    <button type="button" class="${o.votes.includes(state.activeMember) ? "active" : ""}" data-poll="${escapeHtml(item.id)}:${escapeHtml(o.id)}">Stem (${o.votes.length})</button>
-                  </div>
-                `).join("")}
-                <div class="row" style="margin-top:8px;">
-                  <button type="button" data-wa="${escapeHtml(item.id)}">WhatsApp</button>
-                  <button type="button" class="primary" data-conf-poll="${escapeHtml(item.id)}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
-                </div>
-              </div>`;
-          }
-          return `
-            <div class="card" style="margin-bottom:var(--gap);">
-              <div class="between"><strong>${escapeHtml(item.title)}</strong><span class="pill">${escapeHtml(item.group)} • 1 datum</span></div>
-              <div class="row" style="margin:4px 0 8px;"><span class="muted">${escapeHtml(item.date)} om ${escapeHtml(item.time)}</span>${phoneConflicts ? `<span class="pill warn">Conflict op agenda</span>` : ""}</div>
-              <div class="row">
-                ${["yes", "maybe", "no"].map(st => `<button type="button" class="${item.votes[state.activeMember] === st ? "active" : ""}" data-prop="${escapeHtml(item.id)}:${st}">${st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet"}</button>`).join("")}
-                <button type="button" data-wa="${escapeHtml(item.id)}">WhatsApp</button>
-                <button type="button" class="primary" data-conf-prop="${escapeHtml(item.id)}">${item.confirmed ? "In agenda" : "Definitief maken"}</button>
-              </div>
-            </div>`;
-        }).join("")}
-      `;
-
-      view.querySelector("#newKind").onchange = e => { state.createKind = e.target.value; saveState(); };
-      view.querySelector("#addItem").onclick = () => {
+      view.innerHTML = html;
+      view.querySelector("#newKind").onchange = function(e) { state.createKind = e.target.value; saveState(); };
+      view.querySelector("#addItem").onclick = function() {
         const title = view.querySelector("#newTitle").value.trim();
         const group = view.querySelector("#newGroup").value.trim() || "Groep";
         if (!title) return;
         const id = "i_" + Date.now();
         if (state.createKind === "poll") {
-          const l1 = view.querySelector("#newOpt1").value.trim() || "Optie A";
-          const d1 = view.querySelector("#newOpt1Date").value || state.selectedDate;
-          const l2 = view.querySelector("#newOpt2").value.trim() || "Optie B";
-          const d2 = view.querySelector("#newOpt2Date").value || state.selectedDate;
-          state.items.unshift({ id, kind: "poll", group, title, options: [{ id: "o1", label: l1, date: d1, votes: [state.activeMember] }, { id: "o2", label: l2, date: d2, votes: [] }], confirmed: false });
+          state.items.unshift({ id: id, kind: "poll", group: group, title: title, options: [{ id: "o1", label: view.querySelector("#newOpt1").value.trim() || "Optie A", date: view.querySelector("#newOpt1Date").value || state.selectedDate, votes: [state.activeMember] }, { id: "o2", label: view.querySelector("#newOpt2").value.trim() || "Optie B", date: view.querySelector("#newOpt2Date").value || state.selectedDate, votes: [] }], confirmed: false });
         } else if (state.createKind === "training") {
           const date = view.querySelector("#newDate").value || state.selectedDate;
           const startTime = view.querySelector("#newTime").value || "19:30";
-          state.items.unshift({ id, kind: "training", group, title, date, gatherTime: startTime, startTime, location: view.querySelector("#newLoc").value.trim() || "Veld 1", minAttendees: 3, attendance: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "maybe" }, confirmed: false });
+          state.items.unshift({ id: id, kind: "training", group: group, title: title, date: date, gatherTime: startTime, startTime: startTime, location: view.querySelector("#newLoc").value.trim() || "Veld 1", minAttendees: 3, attendance: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "maybe" }, confirmed: false });
         } else {
-          state.items.unshift({ id, kind: "proposal", group, title, date: view.querySelector("#newDate").value || state.selectedDate, time: view.querySelector("#newTime").value || "19:00", location: view.querySelector("#newLoc").value.trim(), votes: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "maybe" }, confirmed: false });
+          state.items.unshift({ id: id, kind: "proposal", group: group, title: title, date: view.querySelector("#newDate").value || state.selectedDate, time: view.querySelector("#newTime").value || "19:00", location: view.querySelector("#newLoc").value.trim(), votes: { Jij: "yes", Sanne: "maybe", Bram: "no", Lisa: "maybe" }, confirmed: false });
         }
         showToast("Toegevoegd aan Samen"); saveState();
       };
-      view.querySelector("#memberSel").onchange = e => { state.activeMember = e.target.value; saveState(); };
-      view.querySelectorAll("[data-prop]").forEach(b => b.onclick = () => { const [id, st] = b.dataset.prop.split(":"); const it = state.items.find(x => x.id === id); if (it) { it.votes[state.activeMember] = st; saveState(); } });
-      view.querySelectorAll("[data-att]").forEach(b => b.onclick = () => { const [id, st] = b.dataset.att.split(":"); const it = state.items.find(x => x.id === id); if (it) { it.attendance[state.activeMember] = st; saveState(); } });
-      view.querySelectorAll("[data-poll]").forEach(b => b.onclick = () => { const [id, oid] = b.dataset.poll.split(":"); const opt = state.items.find(x => x.id === id)?.options.find(o => o.id === oid); if (!opt) return; opt.votes = opt.votes.includes(state.activeMember) ? opt.votes.filter(x => x !== state.activeMember) : [...opt.votes, state.activeMember]; saveState(); });
-      view.querySelectorAll("[data-conf-prop]").forEach(b => b.onclick = async () => { const it = state.items.find(x => x.id === b.dataset.confProp); if (!it) return; const ev = syncToAgenda(it, it.date, it.time, "Samen • " + it.group, it.location); saveState(); await shareOrDownloadIcs(ev); showToast("In Agenda & .ics klaar"); });
-      view.querySelectorAll("[data-conf-poll]").forEach(b => b.onclick = async () => { const it = state.items.find(x => x.id === b.dataset.confPoll); if (!it) return; const best = [...it.options].sort((a, b2) => b2.votes.length - a.votes.length)[0]; const ev = syncToAgenda(it, best.date || state.selectedDate, "13:00", "Poll • " + best.label, ""); saveState(); await shareOrDownloadIcs(ev); showToast("Beste optie in Agenda & .ics klaar"); });
-      view.querySelectorAll("[data-conf-tr]").forEach(b => b.onclick = async () => { const it = state.items.find(x => x.id === b.dataset.confTr); if (!it) return; const ev = syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group, it.location); saveState(); await shareOrDownloadIcs(ev); showToast("Training in Agenda & .ics klaar"); });
-      view.querySelectorAll("[data-wa]").forEach(b => b.onclick = async () => { const it = state.items.find(x => x.id === b.dataset.wa); if (!it) return; try { await navigator.clipboard.writeText(whatsappText(it)); showToast("WhatsApp-tekst gekopieerd"); } catch { showToast("Kopieer niet ondersteund"); } });
+      view.querySelector("#memberSel").onchange = function(e) { state.activeMember = e.target.value; saveState(); };
+      view.querySelectorAll("[data-prop]").forEach(function(b) { b.onclick = function() { const p = b.dataset.prop.split(":"); const it = state.items.find(function(x) { return x.id === p[0]; }); if (it) { it.votes[state.activeMember] = p[1]; saveState(); } }; });
+      view.querySelectorAll("[data-att]").forEach(function(b) { b.onclick = function() { const p = b.dataset.att.split(":"); const it = state.items.find(function(x) { return x.id === p[0]; }); if (it) { it.attendance[state.activeMember] = p[1]; saveState(); } }; });
+      view.querySelectorAll("[data-poll]").forEach(function(b) { b.onclick = function() { const p = b.dataset.poll.split(":"); const it = state.items.find(function(x) { return x.id === p[0]; }); const opt = it && it.options.find(function(o) { return o.id === p[1]; }); if (!opt) return; opt.votes = opt.votes.indexOf(state.activeMember) >= 0 ? opt.votes.filter(function(x) { return x !== state.activeMember; }) : opt.votes.concat([state.activeMember]); saveState(); }; });
+      view.querySelectorAll("[data-conf-prop]").forEach(function(b) { b.onclick = async function() { const it = state.items.find(function(x) { return x.id === b.dataset.confProp; }); if (!it) return; const ev = syncToAgenda(it, it.date, it.time, "Samen • " + it.group, it.location); saveState(); await shareOrDownloadIcs(ev); showToast("In Agenda & .ics klaar"); }; });
+      view.querySelectorAll("[data-conf-poll]").forEach(function(b) { b.onclick = async function() { const it = state.items.find(function(x) { return x.id === b.dataset.confPoll; }); if (!it) return; const best = it.options.slice().sort(function(a, b2) { return b2.votes.length - a.votes.length; })[0]; const ev = syncToAgenda(it, best.date || state.selectedDate, "13:00", "Poll • " + best.label, ""); saveState(); await shareOrDownloadIcs(ev); showToast("Beste optie in Agenda & .ics klaar"); }; });
+      view.querySelectorAll("[data-conf-tr]").forEach(function(b) { b.onclick = async function() { const it = state.items.find(function(x) { return x.id === b.dataset.confTr; }); if (!it) return; const ev = syncToAgenda(it, it.date, it.gatherTime, it.location + " • " + it.group, it.location); saveState(); await shareOrDownloadIcs(ev); showToast("Training in Agenda & .ics klaar"); }; });
+      view.querySelectorAll("[data-wa]").forEach(function(b) { b.onclick = async function() { const it = state.items.find(function(x) { return x.id === b.dataset.wa; }); if (!it) return; try { await navigator.clipboard.writeText(whatsappText(it)); showToast("WhatsApp-tekst gekopieerd"); } catch (err) { showToast("Kopieer niet ondersteund"); } }; });
     }
 
     const sw = document.getElementById("swatches");
-    ACCENTS.forEach(hex => {
+    ACCENTS.forEach(function(hex) {
       const d = document.createElement("button"); d.type = "button"; d.className = "swatch"; d.style.background = hex;
-      d.onclick = () => { state.accent = hex; saveState(); }; sw.appendChild(d);
+      d.onclick = function() { state.accent = hex; saveState(); }; sw.appendChild(d);
     });
 
     function closeDrawersExcept(keepId) {
-      ["styleDrawer", "syncDrawer", "proDrawer"].forEach(id => {
+      ["styleDrawer", "syncDrawer", "proDrawer"].forEach(function(id) {
         const el = document.getElementById(id);
         if (el) el.classList.toggle("open", id === keepId ? !el.classList.contains("open") : false);
       });
     }
 
-    document.getElementById("btnStyle").onclick = () => closeDrawersExcept("styleDrawer");
-    document.getElementById("btnSync").onclick = () => closeDrawersExcept("syncDrawer");
-    document.getElementById("btnPro").onclick = () => closeDrawersExcept("proDrawer");
-    document.getElementById("btnTheme").onclick = () => { state.light = !state.light; saveState(); };
-    document.getElementById("cardStyle").onchange = e => { state.cardStyle = e.target.value; saveState(); };
-    document.getElementById("densitySel").onchange = e => { state.density = e.target.value; saveState(); };
-    document.getElementById("syncMode").onchange = e => { state.syncConfig.mode = e.target.value; saveState(); };
-    document.getElementById("webhookUrl").onchange = e => { state.syncConfig.webhookUrl = e.target.value.trim(); saveState(); };
-    document.getElementById("btnClearQueue").onclick = () => { state.pendingCalendarSync = []; showToast("Wachtrij gewist"); saveState(); };
-    document.getElementById("btnFlushQueue").onclick = async () => {
+    document.getElementById("btnStyle").onclick = function() { closeDrawersExcept("styleDrawer"); };
+    document.getElementById("btnSync").onclick = function() { closeDrawersExcept("syncDrawer"); };
+    document.getElementById("btnPro").onclick = function() { closeDrawersExcept("proDrawer"); };
+    document.getElementById("btnTheme").onclick = function() { state.light = !state.light; saveState(); };
+    document.getElementById("cardStyle").onchange = function(e) { state.cardStyle = e.target.value; saveState(); };
+    document.getElementById("densitySel").onchange = function(e) { state.density = e.target.value; saveState(); };
+    document.getElementById("syncMode").onchange = function(e) { state.syncConfig.mode = e.target.value; saveState(); };
+    document.getElementById("webhookUrl").onchange = function(e) { state.syncConfig.webhookUrl = e.target.value.trim(); saveState(); };
+    document.getElementById("btnClearQueue").onclick = function() { state.pendingCalendarSync = []; showToast("Wachtrij gewist"); saveState(); };
+    document.getElementById("btnFlushQueue").onclick = async function() {
       if (!state.pendingCalendarSync.length) { showToast("Geen items in wachtrij"); return; }
       if (state.syncConfig.mode === "webhook" && state.syncConfig.webhookUrl) {
         try {
           const res = await fetch(state.syncConfig.webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ queue: state.pendingCalendarSync }) });
           if (!res.ok) throw new Error("HTTP " + res.status);
           state.pendingCalendarSync = []; showToast("Webhook gesynchroniseerd");
-        } catch { showToast("Webhook mislukt; blijft in wachtrij"); }
+        } catch (err) { showToast("Webhook mislukt; blijft in wachtrij"); }
       } else {
-        state.pendingCalendarSync = state.pendingCalendarSync.map(q => ({ ...q, status: "ics klaar" }));
+        state.pendingCalendarSync = state.pendingCalendarSync.map(function(q) { return Object.assign({}, q, { status: "ics klaar" }); });
         showToast("Gebruik .ics-knoppen per afspraak");
       }
       saveState();
     };
-    document.getElementById("btnExportJson").onclick = () => {
+    document.getElementById("btnExportJson").onclick = function() {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a"); a.href = url; a.download = `gedaan-backup-${todayStr}.json`;
+      const a = document.createElement("a"); a.href = url; a.download = "gedaan-backup-" + todayStr + ".json";
       document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
       showToast("JSON-back-up gedownload");
     };
-    document.getElementById("jsonInput").onchange = async e => {
+    document.getElementById("jsonInput").onchange = async function(e) {
       const f = e.target.files && e.target.files[0]; if (!f) return;
       try {
         const parsed = JSON.parse(await f.text());
-        state = { ...cloneDefault(), ...parsed };
+        state = Object.assign({}, cloneDefault(), parsed);
         showToast("Back-up hersteld"); saveState();
-      } catch { showToast("Ongeldig JSON-bestand"); }
+      } catch (err) { showToast("Ongeldig JSON-bestand"); }
     };
-    document.getElementById("btnResetSw").onclick = async () => {
+    document.getElementById("btnResetSw").onclick = async function() {
       if ("serviceWorker" in navigator) {
         const regs = await navigator.serviceWorker.getRegistrations();
-        await Promise.all(regs.map(r => r.unregister()));
+        await Promise.all(regs.map(function(r) { return r.unregister(); }));
       }
       if ("caches" in window) {
         const keys = await caches.keys();
-        await Promise.all(keys.map(k => caches.delete(k)));
+        await Promise.all(keys.map(function(k) { return caches.delete(k); }));
       }
       showToast("Cache gewist, herladen...");
-      setTimeout(() => location.reload(), 400);
+      setTimeout(function() { location.reload(); }, 400);
     };
-    document.getElementById("btnTogglePro").onclick = () => { state.pro = !state.pro; showToast(state.pro ? "Test-Pro aan" : "Test-Pro uit"); saveState(); };
+    document.getElementById("btnTogglePro").onclick = function() { state.pro = !state.pro; showToast(state.pro ? "Test-Pro aan" : "Test-Pro uit"); saveState(); };
 
     if ("serviceWorker" in navigator) {
-      window.addEventListener("load", () => { navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(() => {}); });
+      window.addEventListener("load", function() { navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function() {}); });
     }
 
     applyTheme();
