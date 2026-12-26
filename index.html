@@ -6,134 +6,228 @@
   <title>Gedaan? — Checks, Agenda & Samen</title>
   <style>
     :root {
-      --bg: #0d1210;
-      --surface: #151d1a;
-      --surface-2: #1d2723;
-      --text: #f3f7f5;
-      --muted: #98aba2;
+      --bg: #0b100e;
+      --bg-glow: radial-gradient(900px 420px at 50% -120px, rgba(34, 197, 94, 0.16), transparent 65%);
+      --surface: rgba(21, 30, 26, 0.92);
+      --surface-2: rgba(31, 44, 38, 0.9);
+      --surface-elev: #192420;
+      --text: #f4f8f6;
+      --muted: #93a69d;
       --accent: #22c55e;
+      --accent-ink: #041d0c;
       --accent-soft: rgba(34, 197, 94, 0.16);
       --warn: #f59e0b;
       --warn-soft: rgba(245, 158, 11, 0.16);
-      --danger: #ef4444;
-      --border: rgba(255, 255, 255, 0.12);
-      --radius: 16px;
-      --pad: 14px;
-      --gap: 10px;
+      --danger: #f87171;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --border: rgba(255, 255, 255, 0.09);
+      --shadow: 0 12px 30px rgba(0, 0, 0, 0.28);
+      --radius: 20px;
+      --radius-sm: 12px;
+      --pad: 16px;
+      --gap: 12px;
     }
     body.light {
       --bg: #f3f6f4;
-      --surface: #ffffff;
-      --surface-2: #ecf1ee;
-      --text: #101714;
-      --muted: #586961;
-      --border: rgba(16, 23, 20, 0.12);
+      --bg-glow: radial-gradient(900px 420px at 50% -120px, rgba(34, 197, 94, 0.12), transparent 65%);
+      --surface: rgba(255, 255, 255, 0.95);
+      --surface-2: #edf2ef;
+      --surface-elev: #ffffff;
+      --text: #101814;
+      --muted: #586a62;
+      --border: rgba(16, 24, 20, 0.09);
+      --shadow: 0 10px 24px rgba(16, 24, 20, 0.06);
     }
-    body.card-sharp { --radius: 6px; }
-    body.card-minimal { --radius: 22px; }
-    body.density-compact { --pad: 10px; --gap: 7px; }
+    body.card-sharp { --radius: 8px; --radius-sm: 6px; }
+    body.card-minimal { --radius: 26px; --radius-sm: 16px; }
+    body.density-compact { --pad: 12px; --gap: 8px; }
+
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      background-image: var(--bg-glow);
+      background-attachment: fixed;
       color: var(--text);
-      padding: calc(16px + env(safe-area-inset-top)) 14px calc(44px + env(safe-area-inset-bottom));
+      padding: calc(18px + env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom));
+      -webkit-font-smoothing: antialiased;
     }
-    .app { max-width: 700px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
-    header { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
-    h1 { font-size: 1.4rem; letter-spacing: -0.025em; }
+    .app { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--gap); }
+
+    header {
+      display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+      padding: 4px 2px;
+    }
+    .brand { display: flex; align-items: center; gap: 11px; }
+    .brand-mark {
+      width: 38px; height: 38px; border-radius: 12px;
+      background: linear-gradient(135deg, var(--accent), #16a34a);
+      color: var(--accent-ink);
+      display: grid; place-items: center;
+      font-weight: 800; font-size: 1.1rem;
+      box-shadow: 0 6px 18px rgba(34, 197, 94, 0.28);
+    }
+    h1 { font-size: 1.38rem; letter-spacing: -0.03em; line-height: 1.1; }
+    .sub-row { display: flex; align-items: center; gap: 7px; margin-top: 3px; flex-wrap: wrap; }
+    .status-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+    .muted { color: var(--muted); font-size: 0.85rem; }
+
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+
     button, input, select {
       font: inherit;
       color: var(--text);
-      background: var(--surface);
+      background: var(--surface-2);
       border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      padding: 9px 13px;
+      outline: none;
     }
-    button { cursor: pointer; font-weight: 600; }
-    button.small { padding: 5px 9px; font-size: 0.82rem; }
-    button.primary { background: var(--accent); color: #05200e; border-color: transparent; }
+    input:focus, select:focus { border-color: var(--accent); }
+    button {
+      cursor: pointer; font-weight: 600;
+      transition: transform 0.08s ease, background 0.15s ease, border-color 0.15s ease;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button:active { transform: scale(0.97); }
+    button.ghost { background: var(--surface); }
+    button.small { padding: 6px 10px; font-size: 0.82rem; border-radius: 10px; }
+    button.primary {
+      background: linear-gradient(180deg, var(--accent), #16a34a);
+      color: var(--accent-ink); border-color: transparent;
+      box-shadow: 0 4px 14px rgba(34, 197, 94, 0.22);
+    }
     button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
-    button.danger { border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    button.danger { background: var(--danger-soft); border-color: rgba(248, 113, 113, 0.35); color: var(--danger); }
+
+    .kpi-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+    }
+    .kpi {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 11px 13px; box-shadow: var(--shadow);
+    }
+    .kpi-label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi-val { font-size: 1.22rem; font-weight: 800; margin-top: 2px; letter-spacing: -0.02em; }
+
     .tabs {
       display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-      background: var(--surface); padding: 5px; border-radius: var(--radius);
-      border: 1px solid var(--border);
+      background: var(--surface); padding: 6px; border-radius: var(--radius);
+      border: 1px solid var(--border); box-shadow: var(--shadow);
     }
+    .tab { background: transparent; border-color: transparent; color: var(--muted); padding: 9px 10px; }
+    .tab.active { background: var(--accent-soft); border-color: rgba(34, 197, 94, 0.35); color: var(--accent); }
+
     .card {
       background: var(--surface); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: var(--pad);
+      border-radius: var(--radius); padding: var(--pad); box-shadow: var(--shadow);
     }
-    .muted { color: var(--muted); font-size: 0.86rem; }
-    .bar { height: 8px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 8px 0 10px; }
-    .bar > div { height: 100%; background: var(--accent); transition: width 0.2s; }
+    .card-title { font-size: 0.98rem; font-weight: 700; letter-spacing: -0.015em; }
+    .bar { height: 9px; background: var(--surface-2); border-radius: 999px; overflow: hidden; margin: 10px 0 12px; }
+    .bar > div { height: 100%; background: linear-gradient(90deg, var(--accent), #4ade80); border-radius: 999px; transition: width 0.25s ease; }
+
     .check-item, .agenda-item {
       display: flex; justify-content: space-between; align-items: center;
-      gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap;
+      gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); flex-wrap: wrap;
     }
-    .check-item:last-child, .agenda-item:last-child { border-bottom: 0; }
-    .pill { font-size: 0.75rem; padding: 3px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+    .check-item:last-child, .agenda-item:last-child { border-bottom: 0; padding-bottom: 2px; }
+
+    .pill {
+      font-size: 0.73rem; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: var(--accent-soft); color: var(--accent); display: inline-flex; align-items: center; gap: 4px;
+    }
     .pill.warn { background: var(--warn-soft); color: var(--warn); }
     .pill.streak { background: rgba(56, 189, 248, 0.16); color: #7dd3fc; }
+
     .drawer { display: none; }
     .drawer.open { display: block; }
-    .swatches { display: flex; gap: 8px; margin-top: 8px; }
-    .swatch { width: 28px; height: 28px; border-radius: 999px; border: 2px solid transparent; padding: 0; }
-    .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+    .swatches { display: flex; gap: 9px; margin-top: 10px; flex-wrap: wrap; }
+    .swatch { width: 30px; height: 30px; border-radius: 999px; border: 2px solid rgba(255,255,255,0.22); padding: 0; }
+    .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 10px; }
     .full { grid-column: 1 / -1; }
     .sections-wrap { display: flex; flex-direction: column; gap: var(--gap); }
-    .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
-    .cal-dow { font-size: 0.72rem; color: var(--muted); padding-bottom: 2px; }
+
+    .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+    .cal-dow { font-size: 0.72rem; font-weight: 700; color: var(--muted); padding-bottom: 4px; }
     .cal-day {
-      background: var(--surface-2); border: 1px solid transparent; border-radius: 10px;
-      padding: 6px 2px; font-size: 0.84rem; font-weight: 500;
-      display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 40px;
+      background: var(--surface-2); border: 1px solid transparent; border-radius: 12px;
+      padding: 7px 2px; font-size: 0.85rem; font-weight: 600;
+      display: flex; flex-direction: column; align-items: center; gap: 3px; min-height: 44px;
     }
     .cal-day.empty { background: transparent; pointer-events: none; }
-    .cal-day.today { border-color: var(--muted); }
-    .cal-day.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+    .cal-day.today { border-color: rgba(255, 255, 255, 0.35); }
+    body.light .cal-day.today { border-color: rgba(16, 24, 20, 0.35); }
+    .cal-day.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 800; }
     .dots { display: flex; gap: 3px; height: 5px; }
     .dot { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
     .dot.warn { background: var(--warn); }
+
     .order-row {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem;
+      padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.9rem;
     }
     .order-row:last-child { border-bottom: 0; }
-    .edit-box { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+    .edit-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border); }
     .diag-box {
-      margin-top: 8px; padding: 8px 10px; border-radius: 10px;
+      margin-top: 10px; padding: 9px 12px; border-radius: var(--radius-sm);
       background: var(--surface-2); font-size: 0.8rem; color: var(--muted); word-break: break-word;
     }
     .toast {
-      position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%);
-      background: var(--surface-2); border: 1px solid var(--accent);
-      padding: 8px 14px; border-radius: 999px; font-size: 0.88rem; display: none; z-index: 30;
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%);
+      background: var(--surface-elev); border: 1px solid var(--accent);
+      box-shadow: var(--shadow);
+      padding: 9px 16px; border-radius: 999px; font-size: 0.88rem; font-weight: 600;
+      display: none; z-index: 40;
     }
-    @media (max-width: 540px) { .grid-form { grid-template-columns: 1fr; } }
+    @media (max-width: 540px) {
+      .grid-form { grid-template-columns: 1fr; }
+      .kpi-strip { gap: 6px; }
+      .kpi { padding: 9px 10px; }
+      .kpi-val { font-size: 1.05rem; }
+    }
   </style>
 </head>
 <body>
   <div class="app">
     <header>
-      <div>
-        <h1>Gedaan?</h1>
-        <div class="muted" id="subStatus">Lokaal opgeslagen • iOS-testmodus</div>
+      <div class="brand">
+        <div class="brand-mark">G</div>
+        <div>
+          <h1>Gedaan?</h1>
+          <div class="sub-row">
+            <span class="status-dot"></span>
+            <span class="muted" id="subStatus">Lokaal opgeslagen • Studio UI</span>
+          </div>
+        </div>
       </div>
       <div class="row">
-        <button id="btnStyle" type="button">Stijl</button>
-        <button id="btnSync" type="button">Sync</button>
-        <button id="btnPro" type="button">Pro</button>
+        <button id="btnStyle" type="button" class="ghost">Stijl</button>
+        <button id="btnSync" type="button" class="ghost">Sync</button>
+        <button id="btnPro" type="button" class="ghost">Pro</button>
       </div>
     </header>
 
+    <section class="kpi-strip" id="kpiStrip">
+      <div class="kpi">
+        <div class="kpi-label">Vandaag</div>
+        <div class="kpi-val" id="kpiDone">0/0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Dag-afspraken</div>
+        <div class="kpi-val" id="kpiAgenda">0</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Samen open</div>
+        <div class="kpi-val" id="kpiSamen">0</div>
+      </div>
+    </section>
+
     <section class="card drawer" id="styleDrawer">
-      <strong>Stijl &amp; kleur</strong>
-      <div class="row" style="margin-top:8px;">
-        <button id="btnTheme" type="button">Licht/Donker</button>
+      <div class="card-title">Stijl &amp; kleur</div>
+      <div class="row" style="margin-top:10px;">
+        <button id="btnTheme" type="button">Licht / Donker</button>
         <select id="cardStyle">
           <option value="card-rounded">Afgerond</option>
           <option value="card-sharp">Strak</option>
@@ -145,14 +239,14 @@
         </select>
       </div>
       <div class="swatches" id="swatches"></div>
-      <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border);">
-        <strong>Indeling hoofdpagina</strong>
+      <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--border);">
+        <div class="card-title" style="margin-bottom:4px;">Indeling hoofdpagina</div>
         <div id="orderList"></div>
       </div>
     </section>
 
     <section class="card drawer" id="syncDrawer">
-      <strong>Agenda-sync &amp; diagnose</strong>
+      <div class="card-title">Agenda-sync &amp; diagnose</div>
       <div class="grid-form">
         <select id="syncMode">
           <option value="ics">Modus: .ics bestand (lokaal)</option>
@@ -162,20 +256,20 @@
         <button class="primary" id="btnFlushQueue" type="button">Verwerk wachtrij</button>
         <button id="btnClearQueue" type="button">Wis wachtrij</button>
         <button id="btnExportJson" type="button">Exporteer JSON</button>
-        <label class="row" style="border:1px solid var(--border);border-radius:10px;padding:8px 12px;cursor:pointer;justify-content:center;">
+        <label class="row" style="border:1px solid var(--border);border-radius:var(--radius-sm);padding:9px 13px;cursor:pointer;justify-content:center;background:var(--surface-2);">
           Importeer JSON
           <input type="file" id="jsonInput" accept="application/json,.json" style="display:none;" />
         </label>
         <button class="danger full" id="btnResetSw" type="button">Cache &amp; Service Worker opruimen</button>
       </div>
-      <div class="muted" id="syncQueueSummary" style="margin-top:8px;"></div>
+      <div class="muted" id="syncQueueSummary" style="margin-top:10px;"></div>
       <div class="diag-box" id="diagBox">Diagnose laden...</div>
     </section>
 
     <section class="card drawer" id="proDrawer">
-      <strong>Gedaan? Pro (voorbeeld)</strong>
-      <p class="muted" style="margin-top:4px;">Onbeperkte groepen, slimme herinneringen, agenda-sync en back-up.</p>
-      <div class="row" style="margin-top:8px;">
+      <div class="card-title">Gedaan? Pro (voorbeeld)</div>
+      <p class="muted" style="margin-top:5px;">Onbeperkte groepen, slimme herinneringen, agenda-sync en back-up.</p>
+      <div class="row" style="margin-top:10px;">
         <button class="primary" id="btnTogglePro" type="button">Activeer test-Pro</button>
       </div>
     </section>
@@ -186,7 +280,7 @@
 
   <script>
     (function() {
-      var STORAGE_KEY = "gedaan_pwa_v5";
+      var STORAGE_KEY = "gedaan_pwa_v6";
       var ACCENTS = ["#22c55e", "#0ea5e9", "#6366f1", "#f97316", "#ec4899", "#64748b"];
       var MEMBERS = ["Jij", "Sanne", "Bram", "Lisa"];
       var MONTHS = ["Januari", "Februari", "Maart", "April", "Mei", "Juni", "Juli", "Augustus", "September", "Oktober", "November", "December"];
@@ -350,21 +444,15 @@
         var blob = new Blob([icsText], { type: "text/calendar;charset=utf-8" });
         var url = URL.createObjectURL(blob);
         var a = document.createElement("a");
-        a.href = url;
-        a.download = fileName;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
+        a.href = url; a.download = fileName;
+        document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
       }
 
       function queueCalendarSync(action, entry) {
         state.pendingCalendarSync.push({
           id: "q_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
-          action: action,
-          entryId: entry.id,
-          uid: entry.uid,
-          sequence: Number(entry.sequence || 0),
+          action: action, entryId: entry.id, uid: entry.uid, sequence: Number(entry.sequence || 0),
           status: state.syncConfig.mode === "webhook" && state.syncConfig.webhookUrl ? "wacht op sync" : "ics klaar",
           createdAt: new Date().toISOString()
         });
@@ -409,14 +497,8 @@
           if (!exists) {
             state.agenda.push({
               id: "ics_" + Date.now() + "_" + i,
-              uid: ev.uid,
-              sequence: 0,
-              date: ev.date,
-              time: ev.time,
-              location: ev.location || "",
-              title: ev.title,
-              tag: "Telefoon",
-              source: "ics"
+              uid: ev.uid, sequence: 0, date: ev.date, time: ev.time,
+              location: ev.location || "", title: ev.title, tag: "Telefoon", source: "ics"
             });
             added++;
           }
@@ -437,6 +519,18 @@
         el.textContent = "PWA: " + (standalone ? "standalone" : "browser") + " • SW: " + swInfo + " • Online: " + (navigator.onLine ? "ja" : "nee") + " • Fout: " + (lastError || "geen");
       }
 
+      function updateKpis() {
+        var doneCount = state.habits.filter(function(h) { return h.doneAt; }).length;
+        var dayAgendaCount = state.agenda.filter(function(e) { return e.date === state.selectedDate; }).length;
+        var openSamenCount = state.items.filter(function(i) { return !i.confirmed; }).length;
+        var k1 = document.getElementById("kpiDone");
+        var k2 = document.getElementById("kpiAgenda");
+        var k3 = document.getElementById("kpiSamen");
+        if (k1) k1.textContent = doneCount + "/" + state.habits.length;
+        if (k2) k2.textContent = String(dayAgendaCount);
+        if (k3) k3.textContent = String(openSamenCount);
+      }
+
       function applyTheme() {
         document.documentElement.style.setProperty("--accent", state.accent);
         document.body.classList.toggle("light", state.light);
@@ -451,7 +545,7 @@
         var sub = document.getElementById("subStatus");
         if (sub) {
           var qCount = state.pendingCalendarSync.length;
-          sub.textContent = (state.pro ? "Pro actief" : "Gratis basis") + (qCount ? (" • " + qCount + " in wachtrij") : " • Lokaal");
+          sub.textContent = (state.pro ? "Pro actief" : "Gratis basis") + (qCount ? (" • " + qCount + " in wachtrij") : " • Studio UI");
         }
         var qs = document.getElementById("syncQueueSummary");
         if (qs) {
@@ -460,6 +554,7 @@
             : "Geen openstaande sync-items.";
         }
         renderOrderControls();
+        updateKpis();
         updateDiag();
       }
 
@@ -480,8 +575,7 @@
             if (target < 0 || target >= state.sectionOrder.length) return;
             var arr = state.sectionOrder.slice();
             var tmp = arr[idx]; arr[idx] = arr[target]; arr[target] = tmp;
-            state.sectionOrder = arr;
-            saveState();
+            state.sectionOrder = arr; saveState();
           };
         });
       }
@@ -516,7 +610,7 @@
 
         var dayAgenda = state.agenda.filter(function(e) { return e.date === state.selectedDate; });
         card.innerHTML =
-          '<div class="cal-head"><strong>' + MONTHS[m] + ' ' + y + '</strong><div class="row">' +
+          '<div class="cal-head"><strong class="card-title">' + MONTHS[m] + ' ' + y + '</strong><div class="row">' +
           '<button type="button" class="small" id="calPrev">‹</button>' +
           '<button type="button" class="small" id="calToday">Vandaag</button>' +
           '<button type="button" class="small" id="calNext">›</button>' +
@@ -524,7 +618,7 @@
           '</div></div>' +
           (state.calCollapsed
             ? '<div class="muted">Geselecteerd: ' + escapeHtml(state.selectedDate) + ' (' + dayAgenda.length + ' afspraken)</div>'
-            : '<div class="cal-grid">' + cells + '</div><div class="muted" style="margin-top:8px;"><strong>' + escapeHtml(state.selectedDate) + ':</strong> ' + (dayAgenda.length ? dayAgenda.map(function(e) { return escapeHtml(e.time) + " " + escapeHtml(e.title); }).join(" • ") : "Geen afspraken") + '</div>');
+            : '<div class="cal-grid">' + cells + '</div><div class="muted" style="margin-top:10px;"><strong>' + escapeHtml(state.selectedDate) + ':</strong> ' + (dayAgenda.length ? dayAgenda.map(function(e) { return escapeHtml(e.time) + " " + escapeHtml(e.title); }).join(" • ") : "Geen afspraken") + '</div>');
 
         card.querySelector("#calPrev").onclick = function() { if (state.calMonth === 0) { state.calMonth = 11; state.calYear--; } else state.calMonth--; saveState(); };
         card.querySelector("#calNext").onclick = function() { if (state.calMonth === 11) { state.calMonth = 0; state.calYear++; } else state.calMonth++; saveState(); };
@@ -540,14 +634,8 @@
         var entry = {
           id: idx >= 0 ? state.agenda[idx].id : "a_" + Date.now(),
           uid: idx >= 0 ? state.agenda[idx].uid : ("gedaan-" + item.id + "@local"),
-          sequence: prevSeq + 1,
-          sourceId: item.id,
-          date: labelDate,
-          time: labelTime || "19:00",
-          location: locationStr || item.location || "",
-          title: item.title,
-          tag: extraTag || item.group,
-          source: "samen"
+          sequence: prevSeq + 1, sourceId: item.id, date: labelDate, time: labelTime || "19:00",
+          location: locationStr || item.location || "", title: item.title, tag: extraTag || item.group, source: "samen"
         };
         if (idx >= 0) state.agenda[idx] = entry; else state.agenda.push(entry);
         item.confirmed = true;
@@ -596,14 +684,14 @@
         var pct = state.habits.length ? Math.round((doneCount / state.habits.length) * 100) : 0;
         var list = state.onlyOpen ? state.habits.filter(function(h) { return !h.doneAt; }) : state.habits;
         view.innerHTML =
-          '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>' + doneCount + ' van ' + state.habits.length + ' klaar</strong><div class="row">' +
+          '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">' + doneCount + ' van ' + state.habits.length + ' klaar (' + pct + '%)</strong><div class="row">' +
           '<button id="toggleOpen" type="button" class="small">' + (state.onlyOpen ? "Toon alles" : "Alleen open") + '</button>' +
           '<button id="resetDay" type="button" class="small">Nieuwe dag</button></div></div><div class="bar"><div style="width:' + pct + '%"></div></div>' +
           (list.map(function(h) {
             return '<div class="check-item"><div><div class="row"><strong>' + escapeHtml(h.title) + '</strong><span class="pill streak">🔥 ' + Number(h.streak || 0) + '</span></div><div class="muted">' + escapeHtml(h.cadence) + '</div></div>' +
               '<button type="button" class="' + (h.doneAt ? "active" : "primary") + '" data-habit="' + escapeHtml(h.id) + '">' + (h.doneAt ? ("Gedaan " + escapeHtml(h.doneAt)) : "Check") + '</button></div>';
           }).join("") || '<div class="muted">Alles is vandaag al afgevinkt.</div>') +
-          '</div><div class="card"><strong>Nieuwe check</strong><div class="grid-form"><input id="habitTitle" placeholder="Bijv. Deur op slot" /><select id="habitCadence"><option>Dagelijks</option><option>Wekelijks</option><option>Elke 14 dagen</option><option>Maandelijks</option></select><button class="primary full" id="addHabit" type="button">Toevoegen</button></div></div>';
+          '</div><div class="card"><strong class="card-title">Nieuwe check</strong><div class="grid-form"><input id="habitTitle" placeholder="Bijv. Deur op slot" /><select id="habitCadence"><option>Dagelijks</option><option>Wekelijks</option><option>Elke 14 dagen</option><option>Maandelijks</option></select><button class="primary full" id="addHabit" type="button">Toevoegen</button></div></div>';
         view.querySelector("#toggleOpen").onclick = function() { state.onlyOpen = !state.onlyOpen; saveState(); };
         view.querySelector("#resetDay").onclick = function() { state.habits.forEach(function(h) { h.doneAt = ""; }); showToast("Dag gereset"); saveState(); };
         view.querySelectorAll("[data-habit]").forEach(function(btn) {
@@ -616,8 +704,7 @@
           };
         });
         view.querySelector("#addHabit").onclick = function() {
-          var title = view.querySelector("#habitTitle").value.trim();
-          if (!title) return;
+          var title = view.querySelector("#habitTitle").value.trim(); if (!title) return;
           state.habits.push({ id: "h_" + Date.now(), title: title, cadence: view.querySelector("#habitCadence").value, doneAt: "", streak: 0 });
           saveState();
         };
@@ -626,9 +713,9 @@
       function renderAgenda(view) {
         var items = state.agenda.filter(function(e) { return e.date === state.selectedDate; });
         view.innerHTML =
-          '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>Dagplanner (' + escapeHtml(state.selectedDate) + ')</strong><div class="row">' +
+          '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">Dagplanner (' + escapeHtml(state.selectedDate) + ')</strong><div class="row">' +
           '<input type="date" id="agendaDate" value="' + escapeHtml(state.selectedDate) + '" />' +
-          '<label class="row small" style="border:1px solid var(--border);border-radius:10px;padding:6px 10px;cursor:pointer;">Import .ics<input type="file" id="icsInput" accept=".ics,text/calendar" style="display:none;" /></label></div></div><div style="margin-top:10px;">' +
+          '<label class="row small" style="border:1px solid var(--border);border-radius:10px;padding:6px 10px;cursor:pointer;background:var(--surface-2);">Import .ics<input type="file" id="icsInput" accept=".ics,text/calendar" style="display:none;" /></label></div></div><div style="margin-top:10px;">' +
           (items.map(function(e) {
             var isEditing = state.editingAgendaId === e.id;
             return '<div class="agenda-item"><div style="flex:1;min-width:190px;"><div><strong>' + escapeHtml(e.time) + '</strong> • ' + escapeHtml(e.title) + ' <span class="pill">' + escapeHtml(e.tag) + '</span></div>' +
@@ -637,22 +724,17 @@
               (isEditing ? '<div class="edit-box full"><div class="grid-form"><input id="edTitle" value="' + escapeHtml(e.title) + '" /><input type="date" id="edDate" value="' + escapeHtml(e.date) + '" /><input type="time" id="edTime" value="' + escapeHtml(e.time) + '" /><input id="edLoc" value="' + escapeHtml(e.location || "") + '" placeholder="Locatie" /><button type="button" class="primary" id="saveEditAg">Opslaan + .ics</button><button type="button" id="cancelEditAg">Annuleren</button></div></div>' : '') +
               '</div>';
           }).join("") || '<div class="muted" style="padding:10px 0;">Geen afspraken op deze dag.</div>') +
-          '</div></div><div class="card"><strong>Nieuwe afspraak</strong><div class="grid-form"><input type="time" id="agTime" value="10:00" /><input id="agTitle" placeholder="Titel afspraak" /><input id="agLoc" class="full" placeholder="Locatie (optioneel)" /><button class="primary full" id="addAg" type="button">Opslaan + .ics</button></div></div>';
+          '</div></div><div class="card"><strong class="card-title">Nieuwe afspraak</strong><div class="grid-form"><input type="time" id="agTime" value="10:00" /><input id="agTitle" placeholder="Titel afspraak" /><input id="agLoc" class="full" placeholder="Locatie (optioneel)" /><button class="primary full" id="addAg" type="button">Opslaan + .ics</button></div></div>';
 
         view.querySelector("#agendaDate").onchange = function(e) { state.selectedDate = e.target.value; saveState(); };
         view.querySelector("#icsInput").onchange = function(e) {
           var file = e.target.files && e.target.files[0]; if (!file) return;
-          file.text().then(function(txt) {
-            var res = importIcsEvents(txt);
-            showToast(".ics: " + res.added + " nieuw van " + res.total);
-            saveState();
-          });
+          file.text().then(function(txt) { var res = importIcsEvents(txt); showToast(".ics: " + res.added + " nieuw van " + res.total); saveState(); });
         };
         view.querySelector("#addAg").onclick = function() {
           var title = view.querySelector("#agTitle").value.trim(); if (!title) return;
           var entry = { id: "a_" + Date.now(), uid: "gedaan-" + Date.now() + "@local", sequence: 0, date: state.selectedDate, time: view.querySelector("#agTime").value || "10:00", location: view.querySelector("#agLoc").value.trim(), title: title, tag: "Eigen", source: "local" };
-          state.agenda.push(entry); queueCalendarSync("create", entry); saveState();
-          shareOrDownloadIcs(entry); showToast("Opgeslagen & .ics klaar");
+          state.agenda.push(entry); queueCalendarSync("create", entry); saveState(); shareOrDownloadIcs(entry); showToast("Opgeslagen & .ics klaar");
         };
         view.querySelectorAll("[data-ics-ag]").forEach(function(b) { b.onclick = function() { var ev = state.agenda.find(function(x) { return x.id === b.dataset.icsAg; }); if (ev) { shareOrDownloadIcs(ev); showToast(".ics klaar"); } }; });
         view.querySelectorAll("[data-del-ag]").forEach(function(b) { b.onclick = function() { state.agenda = state.agenda.filter(function(x) { return x.id !== b.dataset.delAg; }); showToast("Verwijderd"); saveState(); }; });
@@ -667,8 +749,7 @@
             ev.location = view.querySelector("#edLoc").value.trim();
             ev.sequence = Number(ev.sequence || 0) + 1;
             state.selectedDate = ev.date; state.editingAgendaId = null;
-            queueCalendarSync("update", ev); saveState();
-            shareOrDownloadIcs(ev); showToast("Bijgewerkt (seq +1)");
+            queueCalendarSync("update", ev); saveState(); shareOrDownloadIcs(ev); showToast("Bijgewerkt (seq +1)");
           };
         }
         var cancelBtn = view.querySelector("#cancelEditAg");
@@ -678,10 +759,10 @@
       function renderSamen(view) {
         var k = state.createKind;
         var html =
-          '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>Actief lid</strong><select id="memberSel">' +
+          '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">Actief lid</strong><select id="memberSel">' +
           MEMBERS.map(function(m) { return '<option ' + (m === state.activeMember ? "selected" : "") + '>' + escapeHtml(m) + '</option>'; }).join("") +
           '</select></div></div>' +
-          '<div class="card" style="margin-bottom:var(--gap);"><strong>Nieuw voorstel / poll / training</strong><div class="grid-form">' +
+          '<div class="card" style="margin-bottom:var(--gap);"><strong class="card-title">Nieuw voorstel / poll / training</strong><div class="grid-form">' +
           '<select id="newKind"><option value="proposal" ' + (k === "proposal" ? "selected" : "") + '>Voorstel (1 datum)</option><option value="poll" ' + (k === "poll" ? "selected" : "") + '>Poll (meerdere data)</option><option value="training" ' + (k === "training" ? "selected" : "") + '>Training</option></select>' +
           '<input id="newGroup" placeholder="Groep (bijv. Familie)" value="Familie" /><input id="newTitle" class="full" placeholder="Titel (bijv. Zondagse lunch)" />' +
           (k === "poll"
@@ -693,20 +774,20 @@
           var phoneConflicts = item.date ? state.agenda.filter(function(e) { return e.date === item.date && e.sourceId !== item.id; }).length : 0;
           if (item.kind === "training") {
             var yesCount = Object.values(item.attendance).filter(function(v) { return v === "yes"; }).length;
-            return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>' + escapeHtml(item.title) + '</strong><span class="pill">' + escapeHtml(item.group) + ' • Training</span></div>' +
-              '<div class="muted" style="margin:4px 0 8px;">' + escapeHtml(item.date) + ' • Verzamelen ' + escapeHtml(item.gatherTime) + ' • Start ' + escapeHtml(item.startTime) + ' • ' + escapeHtml(item.location) + '</div>' +
-              '<div class="row" style="margin-bottom:6px;"><span class="muted">Aanwezig: ' + yesCount + ' (min. ' + item.minAttendees + ')</span>' + (phoneConflicts ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
+            return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">' + escapeHtml(item.title) + '</strong><span class="pill">' + escapeHtml(item.group) + ' • Training</span></div>' +
+              '<div class="muted" style="margin:5px 0 8px;">' + escapeHtml(item.date) + ' • Verzamelen ' + escapeHtml(item.gatherTime) + ' • Start ' + escapeHtml(item.startTime) + ' • ' + escapeHtml(item.location) + '</div>' +
+              '<div class="row" style="margin-bottom:8px;"><span class="muted">Aanwezig: ' + yesCount + ' (min. ' + item.minAttendees + ')</span>' + (phoneConflicts ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
               '<div class="row">' + ["yes", "maybe", "no"].map(function(st) { return '<button type="button" class="' + (item.attendance[state.activeMember] === st ? "active" : "") + '" data-att="' + escapeHtml(item.id) + ':' + st + '">' + (st === "yes" ? "Aanwezig" : st === "maybe" ? "Twijfel" : "Afwezig") + '</button>'; }).join("") +
               '<button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="primary" data-conf-tr="' + escapeHtml(item.id) + '">' + (item.confirmed ? "Bijgewerkt + .ics" : "In agenda") + '</button></div></div>';
           }
           if (item.kind === "poll") {
             var best = item.options.slice().sort(function(a, b) { return b.votes.length - a.votes.length; })[0];
-            return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>' + escapeHtml(item.title) + '</strong><span class="pill">' + escapeHtml(item.group) + ' • Poll</span></div>' +
+            return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">' + escapeHtml(item.title) + '</strong><span class="pill">' + escapeHtml(item.group) + ' • Poll</span></div>' +
               item.options.map(function(o) { return '<div class="check-item"><span>' + escapeHtml(o.label) + (o.id === best.id ? ' <span class="pill">Beste optie</span>' : '') + '</span><button type="button" class="' + (o.votes.indexOf(state.activeMember) >= 0 ? "active" : "") + '" data-poll="' + escapeHtml(item.id) + ':' + escapeHtml(o.id) + '">Stem (' + o.votes.length + ')</button></div>'; }).join("") +
               '<div class="row" style="margin-top:8px;"><button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="primary" data-conf-poll="' + escapeHtml(item.id) + '">' + (item.confirmed ? "In agenda" : "Definitief maken") + '</button></div></div>';
           }
-          return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong>' + escapeHtml(item.title) + '</strong><span class="pill">' + escapeHtml(item.group) + ' • 1 datum</span></div>' +
-            '<div class="row" style="margin:4px 0 8px;"><span class="muted">' + escapeHtml(item.date) + ' om ' + escapeHtml(item.time) + '</span>' + (phoneConflicts ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
+          return '<div class="card" style="margin-bottom:var(--gap);"><div class="between"><strong class="card-title">' + escapeHtml(item.title) + '</strong><span class="pill">' + escapeHtml(item.group) + ' • 1 datum</span></div>' +
+            '<div class="row" style="margin:5px 0 8px;"><span class="muted">' + escapeHtml(item.date) + ' om ' + escapeHtml(item.time) + '</span>' + (phoneConflicts ? '<span class="pill warn">Conflict op agenda</span>' : '') + '</div>' +
             '<div class="row">' + ["yes", "maybe", "no"].map(function(st) { return '<button type="button" class="' + (item.votes[state.activeMember] === st ? "active" : "") + '" data-prop="' + escapeHtml(item.id) + ':' + st + '">' + (st === "yes" ? "Akkoord" : st === "maybe" ? "Misschien" : "Kan niet") + '</button>'; }).join("") +
             '<button type="button" data-wa="' + escapeHtml(item.id) + '">WhatsApp</button><button type="button" class="primary" data-conf-prop="' + escapeHtml(item.id) + '">' + (item.confirmed ? "In agenda" : "Definitief maken") + '</button></div></div>';
         }).join("");
