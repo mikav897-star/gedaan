@@ -3,329 +3,307 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0f766e" />
+  <meta name="theme-color" content="#38bdf8" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Gedaan?" />
-  <title>Gedaan? — Broadsheet Editie</title>
+  <title>Gedaan? — Studio UI</title>
   <link rel="manifest" href="./manifest.json" />
   <style>
     :root {
-      --bg: #f4f1ea;
-      --paper: #fffdf9;
-      --paper-2: #eae5da;
-      --ink: #171614;
-      --muted: #5d5951;
-      --rule: #171614;
-      --rule-soft: rgba(23, 22, 20, 0.18);
-      --accent: #0f766e;
-      --accent-soft: rgba(15, 118, 110, 0.12);
-      --warn: #b45309;
-      --warn-soft: rgba(180, 83, 9, 0.13);
-      --danger: #be123c;
-      --danger-soft: rgba(190, 18, 60, 0.12);
+      --bg: #0b0e14;
+      --surface: #121722;
+      --surface-2: #182030;
+      --ink: #eef2ff;
+      --muted: #8b96b0;
+      --line: rgba(148, 163, 184, 0.16);
+      --accent: #38bdf8;
+      --accent-soft: rgba(56, 189, 248, 0.15);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.16);
+      --danger: #fb7185;
+      --danger-soft: rgba(251, 113, 133, 0.16);
       --pad: 16px;
-      --gap: 0px;
-      --radius: 0px;
-      --radius-sm: 0px;
+      --gap: 12px;
+      --radius: 16px;
+      --radius-sm: 11px;
     }
     body.light {
-      --bg: #f4f1ea;
-      --paper: #fffdf9;
-      --paper-2: #eae5da;
-      --ink: #171614;
-      --muted: #5d5951;
-      --rule: #171614;
-      --rule-soft: rgba(23, 22, 20, 0.18);
+      --bg: #f6f7fb;
+      --surface: #ffffff;
+      --surface-2: #eef2f7;
+      --ink: #0f172a;
+      --muted: #5b667a;
+      --line: rgba(15, 23, 42, 0.12);
     }
-    body:not(.light) {
-      --bg: #121210;
-      --paper: #191916;
-      --paper-2: #24231f;
-      --ink: #f2efe6;
-      --muted: #a6a094;
-      --rule: #f2efe6;
-      --rule-soft: rgba(242, 239, 230, 0.2);
-    }
-    body.card-sharp { --radius: 0px; --radius-sm: 0px; }
-    body.card-rounded { --radius: 8px; --radius-sm: 6px; }
-    body.card-minimal { --radius: 18px; --radius-sm: 12px; }
-    body.density-compact { --pad: 11px; }
+    body.card-sharp { --radius: 6px; --radius-sm: 4px; }
+    body.card-rounded { --radius: 16px; --radius-sm: 11px; }
+    body.card-minimal { --radius: 24px; --radius-sm: 16px; }
+    body.density-compact { --pad: 12px; --gap: 8px; }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: "Georgia", "Times New Roman", serif;
+      font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
       background: var(--bg);
       color: var(--ink);
-      padding: calc(14px + env(safe-area-inset-top)) 14px calc(92px + env(safe-area-inset-bottom));
-      line-height: 1.45;
+      padding: calc(18px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));
+      line-height: 1.48;
       -webkit-font-smoothing: antialiased;
     }
 
-    /* Editorial Broadsheet / Ledger Shell */
+    /* Clean Studio Shell: Left Rail + Workspace */
     .app {
-      max-width: 1120px;
+      max-width: 1160px;
       margin: 0 auto;
-      background: var(--paper);
-      border: 2px solid var(--rule);
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 16px;
+      align-items: start;
+    }
+
+    .rail {
+      position: sticky;
+      top: 16px;
+      background: var(--surface);
+      border: 1px solid var(--line);
       border-radius: var(--radius);
-      overflow: hidden;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
     }
 
     header {
       display: flex;
-      justify-content: space-between;
-      align-items: flex-end;
-      gap: 14px;
-      flex-wrap: wrap;
-      padding: 16px 20px 14px;
-      border-bottom: 3px double var(--rule);
-      background: var(--paper);
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--line);
     }
-    .brand { display: flex; align-items: baseline; gap: 14px; }
+    .brand { display: flex; flex-direction: column; gap: 4px; }
     .brand-mark {
-      font-family: "Courier New", monospace;
-      font-weight: 900;
-      font-size: 1rem;
-      letter-spacing: 0.14em;
+      display: inline-flex;
+      align-self: flex-start;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
       text-transform: uppercase;
-      border: 1.5px solid var(--rule);
-      padding: 4px 8px;
-      border-radius: var(--radius-sm);
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 3px 8px;
+      border-radius: 999px;
     }
-    h1 {
-      font-size: 2.1rem;
-      line-height: 0.95;
-      letter-spacing: -0.04em;
-      font-weight: 900;
-      text-transform: uppercase;
-    }
-    .sub-row { display: flex; align-items: center; gap: 8px; margin-top: 5px; flex-wrap: wrap; font-family: "Courier New", monospace; font-size: 0.76rem; }
-    .status-dot { width: 7px; height: 7px; background: var(--accent); display: inline-block; }
+    h1 { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; }
+    .sub-row { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .status-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--accent); display: inline-block; }
     .muted { color: var(--muted); font-size: 0.84rem; }
 
-    .row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+    .rail-nav { display: flex; flex-direction: column; gap: 4px; }
+    .tabs { display: flex; flex-direction: column; gap: 4px; }
+    .tab {
+      width: 100%;
+      text-align: left;
+      justify-content: flex-start;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: var(--radius-sm);
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: var(--muted);
+    }
+    .tab:hover { background: var(--surface-2); color: var(--ink); }
+    .tab.active {
+      background: var(--accent-soft);
+      border-color: rgba(56, 189, 248, 0.35);
+      color: var(--ink);
+    }
+
+    .rail-tools { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+
+    .workspace { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
+
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .between { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 
     button, input, select {
-      font-family: "Courier New", monospace;
-      font-size: 0.82rem;
+      font: inherit;
+      font-size: 0.88rem;
       color: var(--ink);
-      background: var(--paper);
-      border: 1px solid var(--rule);
+      background: var(--surface-2);
+      border: 1px solid var(--line);
       border-radius: var(--radius-sm);
-      padding: 7px 11px;
+      padding: 8px 12px;
       outline: none;
     }
-    input:focus, select:focus { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
-    button { cursor: pointer; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
-    button:hover { background: var(--paper-2); }
+    input:focus, select:focus { border-color: var(--accent); }
+    button { cursor: pointer; font-weight: 600; transition: background 0.14s ease, border-color 0.14s ease; }
+    button:hover { border-color: var(--accent); }
     button.ghost { background: transparent; }
-    button.small { padding: 5px 9px; font-size: 0.74rem; }
-    button.primary { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    button.small { padding: 6px 10px; font-size: 0.8rem; }
+    button.primary { background: var(--accent); color: #07131c; border-color: var(--accent); }
     button.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
     button.danger { background: var(--danger-soft); border-color: var(--danger); color: var(--danger); }
 
-    /* Command Strip as Ledger Columns */
-    .command-grid {
-      display: grid;
-      grid-template-columns: 280px 1fr;
-      border-bottom: 1.5px solid var(--rule);
-    }
-    .mode-bar {
-      padding: 12px 16px;
-      border-right: 1.5px solid var(--rule);
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      gap: 8px;
-    }
     .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .mode-btn { padding: 7px 8px; font-size: 0.76rem; }
-    .mode-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .mode-btn { padding: 7px 8px; font-size: 0.82rem; }
+    .mode-btn.active { background: var(--accent); color: #07131c; border-color: var(--accent); }
 
-    .kpi-strip { display: grid; grid-template-columns: repeat(3, 1fr); }
+    .kpi-strip { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--gap); }
     .kpi {
-      padding: 12px 16px;
-      border-right: 1px solid var(--rule-soft);
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 14px 16px;
     }
-    .kpi:last-child { border-right: 0; }
-    .kpi-label { font-family: "Courier New", monospace; font-size: 0.69rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
-    .kpi-val { font-size: 1.65rem; font-weight: 900; margin-top: 2px; font-variant-numeric: tabular-nums; }
+    .kpi-label { font-size: 0.74rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+    .kpi-val { font-size: 1.55rem; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
 
-    .focus-strip {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      border-bottom: 1.5px solid var(--rule);
-    }
+    .focus-strip { display: grid; grid-template-columns: 1fr 1fr; gap: var(--gap); }
     .focus-card {
-      padding: 11px 18px;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 13px 16px;
       display: flex;
       justify-content: space-between;
       align-items: center;
-      gap: 10px;
-      border-right: 1px solid var(--rule-soft);
+      gap: 12px;
     }
-    .focus-card:last-child { border-right: 0; }
-    .focus-title { font-family: "Courier New", monospace; font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
+    .focus-title { font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
     .focus-main { font-weight: 700; font-size: 0.96rem; margin-top: 2px; }
 
     .quick-bar {
       display: flex;
       gap: 8px;
       align-items: center;
-      padding: 10px 16px;
-      border-bottom: 1.5px solid var(--rule);
-      background: var(--paper-2);
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: 10px 12px;
     }
-    .quick-bar input { flex: 1; min-width: 0; background: var(--paper); }
+    .quick-bar input { flex: 1; min-width: 0; background: var(--bg); }
 
-    /* Broadsheet Workspace: Left Column Index + Right Column Feed */
-    .sections-wrap {
-      display: grid;
-      grid-template-columns: 320px 1fr;
-      align-items: stretch;
-    }
-    .sections-wrap > .card:first-child { border-right: 1.5px solid var(--rule); }
+    .sections-wrap { display: flex; flex-direction: column; gap: var(--gap); }
 
-    .tabs {
-      display: flex;
-      flex-wrap: wrap;
-      border-bottom: 1.5px solid var(--rule);
-      background: var(--paper-2);
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius);
+      padding: var(--pad) 18px;
     }
-    .tab {
-      border: 0;
-      border-right: 1px solid var(--rule-soft);
-      border-radius: 0;
-      padding: 10px 15px;
-      font-size: 0.78rem;
-      background: transparent;
-    }
-    .tab.active { background: var(--paper); color: var(--accent); box-shadow: inset 0 -3px 0 var(--accent); }
-
-    .card { padding: var(--pad) 18px; border-bottom: 1px solid var(--rule-soft); }
-    .card:last-child { border-bottom: 0; }
-    .card-title { font-size: 1.05rem; font-weight: 900; text-transform: uppercase; letter-spacing: -0.01em; }
-    .bar { height: 8px; background: var(--paper-2); border: 1px solid var(--rule); margin: 10px 0; }
-    .bar > div { height: 100%; background: var(--accent); transition: width 0.2s ease; }
+    .card-title { font-size: 1.02rem; font-weight: 700; letter-spacing: -0.01em; }
+    .bar { height: 7px; border-radius: 999px; background: var(--surface-2); overflow: hidden; margin: 10px 0; }
+    .bar > div { height: 100%; background: var(--accent); border-radius: 999px; transition: width 0.2s ease; }
 
     .check-item, .agenda-item {
       display: flex; justify-content: space-between; align-items: center;
-      gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--rule-soft); flex-wrap: wrap;
+      gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap;
     }
     .check-item:last-child, .agenda-item:last-child { border-bottom: 0; }
 
     .pill {
-      font-family: "Courier New", monospace;
-      font-size: 0.69rem; font-weight: 700; padding: 2px 7px;
-      border: 1px solid var(--rule); background: var(--paper-2);
-      display: inline-flex; align-items: center; gap: 4px; text-transform: uppercase;
+      font-size: 0.74rem; font-weight: 600; padding: 2px 8px; border-radius: 999px;
+      border: 1px solid var(--line); background: var(--surface-2);
+      display: inline-flex; align-items: center; gap: 4px;
     }
     .pill.warn { border-color: var(--warn); background: var(--warn-soft); color: var(--warn); }
     .pill.streak { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
     .pill.prio { border-color: var(--danger); background: var(--danger-soft); color: var(--danger); }
     .pill.role { border-style: dashed; }
 
-    .drawer { display: none; border-bottom: 1.5px solid var(--rule); background: var(--paper-2); }
+    .drawer { display: none; }
     .drawer.open { display: block; }
     .swatches { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
-    .swatch { width: 28px; height: 28px; border: 2px solid var(--rule); padding: 0; }
+    .swatch { width: 28px; height: 28px; border-radius: 999px; border: 2px solid var(--surface); padding: 0; }
     .grid-form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
     .full { grid-column: 1 / -1; }
 
     .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
-    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; text-align: center; }
-    .cal-dow { font-family: "Courier New", monospace; font-size: 0.69rem; font-weight: 700; color: var(--muted); padding-bottom: 4px; }
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+    .cal-dow { font-size: 0.72rem; font-weight: 700; color: var(--muted); padding-bottom: 4px; }
     .cal-day {
-      background: var(--paper); border: 1px solid var(--rule-soft); padding: 6px 2px;
-      font-size: 0.8rem; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 40px;
+      background: var(--surface-2); border: 1px solid transparent; border-radius: var(--radius-sm);
+      padding: 7px 2px; font-size: 0.82rem; display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 42px;
     }
-    .cal-day.empty { background: transparent; border-color: transparent; pointer-events: none; }
-    .cal-day.today { border-color: var(--rule); font-weight: 900; }
-    .cal-day.selected { background: var(--accent); color: #fff; border-color: var(--accent); }
-    .dots { display: flex; gap: 2px; height: 4px; }
-    .dot { width: 4px; height: 4px; background: var(--accent); }
+    .cal-day.empty { background: transparent; pointer-events: none; }
+    .cal-day.today { border-color: var(--ink); font-weight: 800; }
+    .cal-day.selected { background: var(--accent); color: #07131c; border-color: var(--accent); }
+    .dots { display: flex; gap: 3px; height: 4px; }
+    .dot { width: 4px; height: 4px; border-radius: 999px; background: var(--accent); }
     .dot.warn { background: var(--warn); }
 
-    .week-strip { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--rule); display: flex; flex-direction: column; gap: 5px; }
-    .week-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.8rem; padding: 5px 8px; border: 1px solid var(--rule-soft); background: var(--paper); }
+    .week-strip { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 5px; }
+    .week-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 0.82rem; padding: 6px 10px; border-radius: var(--radius-sm); background: var(--surface-2); }
 
     .order-row, .member-row {
       display: flex; justify-content: space-between; align-items: center;
-      padding: 7px 0; border-bottom: 1px dashed var(--rule-soft); font-size: 0.88rem; gap: 8px;
+      padding: 7px 0; border-bottom: 1px solid var(--line); font-size: 0.88rem; gap: 8px;
     }
     .order-row:last-child, .member-row:last-child { border-bottom: 0; }
-    .edit-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--rule); }
-    .preview-box { margin-top: 10px; padding: 10px; border: 1.5px solid var(--accent); background: var(--paper); font-size: 0.84rem; }
-    .diag-box { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--rule-soft); font-family: "Courier New", monospace; font-size: 0.76rem; color: var(--muted); word-break: break-word; }
+    .edit-box { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .preview-box { margin-top: 10px; padding: 10px; border-radius: var(--radius-sm); border: 1px solid var(--accent); background: var(--surface-2); font-size: 0.84rem; }
+    .diag-box { margin-top: 10px; padding: 8px 10px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 0.78rem; color: var(--muted); word-break: break-word; }
 
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
-      background: var(--ink); color: var(--paper); border: 1.5px solid var(--rule);
-      padding: 9px 16px; font-family: "Courier New", monospace; font-size: 0.8rem; font-weight: 700;
-      display: none; z-index: 60; gap: 10px; align-items: center;
+      background: var(--ink); color: var(--bg); padding: 10px 16px; border-radius: 999px;
+      font-size: 0.84rem; font-weight: 600; display: none; z-index: 60; gap: 10px; align-items: center;
     }
     .toast.show { display: inline-flex; }
 
     .pro-banner {
-      margin-bottom: 10px; padding: 9px 12px; border: 1.5px solid var(--warn); background: var(--warn-soft);
+      margin-bottom: 10px; padding: 10px 12px; border-radius: var(--radius-sm); border: 1px solid var(--warn); background: var(--warn-soft);
       display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 0.84rem;
     }
     .slot-chip {
-      display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px;
-      border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent);
-      font-family: "Courier New", monospace; font-size: 0.74rem; font-weight: 700; margin-top: 5px;
+      display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 999px;
+      border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); font-size: 0.76rem; font-weight: 700; margin-top: 5px;
     }
-    .pro-gate-box { margin-top: 10px; padding: 10px; border: 1px dashed var(--rule); background: var(--paper); }
-    .toolbar-row { display: flex; gap: 7px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+    .pro-gate-box { margin-top: 10px; padding: 10px; border-radius: var(--radius-sm); border: 1px dashed var(--line); background: var(--surface-2); }
+    .toolbar-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
     .toolbar-row input[type="search"] { flex: 1; min-width: 150px; }
     .update-banner {
-      background: var(--accent); color: #fff; padding: 9px 16px; display: none;
-      justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
-      border-bottom: 1.5px solid var(--rule);
+      background: var(--accent); color: #07131c; padding: 10px 14px; border-radius: var(--radius-sm);
+      display: none; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
     }
     .update-banner.show { display: flex; }
-    .live-map-box { width: 100%; height: 250px; border: 1.5px solid var(--rule); overflow: hidden; margin-top: 10px; }
-    .live-map-fallback { padding: 12px; border: 1px solid var(--rule); font-size: 0.84rem; color: var(--muted); margin-top: 10px; }
+    .live-map-box { width: 100%; height: 250px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--line); margin-top: 10px; }
+    .live-map-fallback { padding: 12px; border-radius: var(--radius-sm); background: var(--surface-2); font-size: 0.84rem; color: var(--muted); margin-top: 10px; }
     .mobile-dock { display: none; }
-    .widget-chip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 7px; margin-top: 10px; }
+    .widget-chip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin-top: 10px; }
     .widget-toggle {
       display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 8px 10px; border: 1px solid var(--rule-soft); background: var(--paper);
-      cursor: pointer; font-size: 0.82rem; font-weight: 700;
+      padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--line); background: var(--surface-2);
+      cursor: pointer; font-size: 0.84rem; font-weight: 600;
     }
     .widget-toggle input { width: auto; accent-color: var(--accent); }
-    .home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .home-card { border-right: 1px solid var(--rule-soft); border-bottom: 1px solid var(--rule-soft); }
+    .home-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--gap); }
     .home-card.wide { grid-column: 1 / -1; }
     .home-card.dragging { opacity: 0.5; }
     .home-card.drag-over { outline: 2px solid var(--accent); }
-    .home-order-list { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); }
+    .home-order-list { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
     .drag-handle { cursor: grab; color: var(--muted); user-select: none; }
 
-    @media (max-width: 860px) {
-      .command-grid { grid-template-columns: 1fr; }
-      .mode-bar { border-right: 0; border-bottom: 1px solid var(--rule); }
-      .sections-wrap { grid-template-columns: 1fr; }
-      .sections-wrap > .card:first-child { border-right: 0; border-bottom: 1.5px solid var(--rule); }
+    @media (max-width: 900px) {
+      .app { grid-template-columns: 1fr; }
+      .rail { position: static; }
+      .rail-nav .tabs { flex-direction: row; flex-wrap: wrap; }
+      .rail-nav .tab { width: auto; }
       .home-grid { grid-template-columns: 1fr; }
     }
     @media (max-width: 680px) {
-      .focus-strip { grid-template-columns: 1fr; }
-      .focus-card { border-right: 0; border-bottom: 1px solid var(--rule-soft); }
+      .kpi-strip, .focus-strip { grid-template-columns: 1fr; }
       .grid-form { grid-template-columns: 1fr; }
-      .tabs { display: none !important; }
+      .rail-nav .tabs { display: none !important; }
       .mobile-dock {
         position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
-        display: grid; grid-template-columns: repeat(4, 1fr);
-        background: var(--paper); border-top: 2px solid var(--rule);
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px;
+        background: var(--surface); border-top: 1px solid var(--line);
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
       }
-      .mobile-dock button { border: 0; border-right: 1px solid var(--rule-soft); border-radius: 0; padding: 10px 4px; font-size: 0.74rem; }
-      .mobile-dock button.active { background: var(--accent); color: #fff; }
-      .toast { bottom: 58px; }
+      .mobile-dock button { padding: 8px 4px; font-size: 0.76rem; }
+      .mobile-dock button.active { background: var(--accent); color: #07131c; border-color: var(--accent); }
+      .toast { bottom: 68px; }
     }
   </style>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
@@ -333,41 +311,41 @@
 </head>
 <body>
   <div class="app">
-    <div class="update-banner" id="updateBanner">
-      <span><strong>Nieuwe editie beschikbaar</strong> voor Gedaan?</span>
-      <button type="button" class="small primary" id="btnApplyUpdate">Vernieuw</button>
-    </div>
-
-    <header>
-      <div class="brand">
-        <div class="brand-mark">EDITIE 26</div>
-        <div>
+    <aside class="rail">
+      <header>
+        <div class="brand">
+          <div class="brand-mark">Studio UI</div>
           <h1>Gedaan?</h1>
           <div class="sub-row">
             <span class="status-dot"></span>
-            <span class="muted" id="subStatus">Broadsheet • Lokaal</span>
+            <span class="muted" id="subStatus">Persoonlijk • Lokaal</span>
           </div>
         </div>
-      </div>
-      <div class="row">
-        <button id="btnHomeCustomize" type="button" class="ghost">Index</button>
-        <button id="btnStyle" type="button" class="ghost">Zetwerk</button>
-        <button id="btnSync" type="button" class="ghost">Sync</button>
-        <button id="btnPro" type="button" class="ghost">Pro</button>
-      </div>
-    </header>
-
-    <section class="command-grid">
-      <div class="mode-bar">
         <div class="mode-switch" role="tablist" aria-label="Modus">
           <button type="button" class="mode-btn" id="modeSolo">Persoonlijk</button>
           <button type="button" class="mode-btn" id="modeFamily">Gezin</button>
         </div>
         <div class="row" id="familyQuickBar" style="display:none;">
           <span class="muted">Profiel:</span>
-          <select id="famProfileSel"></select>
+          <select id="famProfileSel" style="flex:1;"></select>
           <span class="pill role" id="famRoleBadge">Ouder</span>
         </div>
+      </header>
+
+      <div class="rail-nav" id="railNavMount"></div>
+
+      <div class="rail-tools">
+        <button id="btnHomeCustomize" type="button" class="ghost small">Home-opbouw</button>
+        <button id="btnStyle" type="button" class="ghost small">Thema</button>
+        <button id="btnSync" type="button" class="ghost small">Sync</button>
+        <button id="btnPro" type="button" class="ghost small">Pro</button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <div class="update-banner" id="updateBanner">
+        <span><strong>Nieuwe versie beschikbaar</strong> voor Gedaan?</span>
+        <button type="button" class="small primary" id="btnApplyUpdate">Vernieuw</button>
       </div>
 
       <section class="kpi-strip" id="kpiStrip">
@@ -375,107 +353,107 @@
         <div class="kpi"><div class="kpi-label" id="kpi2Label">Dag-afspraken</div><div class="kpi-val" id="kpiAgenda">0</div></div>
         <div class="kpi"><div class="kpi-label" id="kpi3Label">Samen open</div><div class="kpi-val" id="kpiSamen">0</div></div>
       </section>
-    </section>
 
-    <section class="focus-strip" id="focusStrip">
-      <div class="focus-card">
-        <div>
-          <div class="focus-title">Eerstvolgende kolom</div>
-          <div class="focus-main" id="focusNextEvent">Laden...</div>
+      <section class="focus-strip" id="focusStrip">
+        <div class="focus-card">
+          <div>
+            <div class="focus-title">Eerstvolgende afspraak</div>
+            <div class="focus-main" id="focusNextEvent">Laden...</div>
+          </div>
+          <button type="button" class="small" id="focusJumpAgenda">Agenda</button>
         </div>
-        <button type="button" class="small" id="focusJumpAgenda">Agenda</button>
-      </div>
-      <div class="focus-card">
-        <div>
-          <div class="focus-title">Open rubriek</div>
-          <div class="focus-main" id="focusNextHabit">Laden...</div>
+        <div class="focus-card">
+          <div>
+            <div class="focus-title">Volgende check</div>
+            <div class="focus-main" id="focusNextHabit">Laden...</div>
+          </div>
+          <button type="button" class="small primary" id="focusCheckBtn">Check</button>
         </div>
-        <button type="button" class="small primary" id="focusCheckBtn">Vink af</button>
-      </div>
-    </section>
+      </section>
 
-    <section class="quick-bar" id="quickBar">
-      <input id="quickAddInput" placeholder="Redactie-invoer: check of afspraak (bijv. 14:00 Tandarts)..." />
-      <button type="button" class="small primary" id="quickAddCheck">+ Check</button>
-      <button type="button" class="small" id="quickAddAg">+ Agenda</button>
-    </section>
+      <section class="quick-bar" id="quickBar">
+        <input id="quickAddInput" placeholder="Snel toevoegen: check of afspraak (bijv. 14:00 Tandarts)..." />
+        <button type="button" class="small primary" id="quickAddCheck">+ Check</button>
+        <button type="button" class="small" id="quickAddAg">+ Agenda</button>
+      </section>
 
-    <section class="card drawer" id="homeDrawer">
-      <div class="between">
-        <div>
-          <div class="card-title">Homepage-index</div>
-          <p class="muted" style="margin-top:2px;">Kies kolommen, breedte en volgorde voor het overzicht.</p>
+      <section class="card drawer" id="homeDrawer">
+        <div class="between">
+          <div>
+            <div class="card-title">Homepage aanpassen</div>
+            <p class="muted" style="margin-top:2px;">Kies welke onderdelen zichtbaar zijn op Home.</p>
+          </div>
+          <div class="row">
+            <button type="button" class="small" id="homePresetMinimal">Rustig</button>
+            <button type="button" class="small" id="homePresetAll">Alles aan</button>
+          </div>
         </div>
-        <div class="row">
-          <button type="button" class="small" id="homePresetMinimal">Rustig</button>
-          <button type="button" class="small" id="homePresetAll">Alles aan</button>
+        <div class="widget-chip-grid" id="homeWidgetToggles"></div>
+      </section>
+
+      <section class="card drawer" id="styleDrawer">
+        <div class="card-title">Thema, kleur &amp; PWA</div>
+        <div class="row" style="margin-top:10px;">
+          <button id="btnTheme" type="button">Licht / Donker</button>
+          <select id="cardStyle">
+            <option value="card-rounded">Afgerond</option>
+            <option value="card-sharp">Strak</option>
+            <option value="card-minimal">Zacht</option>
+          </select>
+          <select id="densitySel">
+            <option value="normal">Normaal</option>
+            <option value="compact">Compact</option>
+          </select>
+          <button id="btnManifest" type="button" class="small">manifest.json</button>
         </div>
-      </div>
-      <div class="widget-chip-grid" id="homeWidgetToggles"></div>
-    </section>
-
-    <section class="card drawer" id="styleDrawer">
-      <div class="card-title">Zetwerk, kleur &amp; PWA</div>
-      <div class="row" style="margin-top:10px;">
-        <button id="btnTheme" type="button">Licht / Donker</button>
-        <select id="cardStyle">
-          <option value="card-sharp">Krant (strak)</option>
-          <option value="card-rounded">Licht afgerond</option>
-          <option value="card-minimal">Tijdschrift</option>
-        </select>
-        <select id="densitySel">
-          <option value="normal">Normaal</option>
-          <option value="compact">Compact</option>
-        </select>
-        <button id="btnManifest" type="button" class="small">manifest.json</button>
-      </div>
-      <div class="swatches" id="swatches"></div>
-      <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--rule);">
-        <div class="card-title" style="margin-bottom:4px;">Kolomvolgorde</div>
-        <div id="orderList"></div>
-      </div>
-    </section>
-
-    <section class="card drawer" id="syncDrawer">
-      <div class="card-title">Agenda-sync, back-up &amp; diagnose</div>
-      <div class="grid-form">
-        <select id="syncMode">
-          <option value="ics">Modus: .ics bestand (lokaal)</option>
-          <option value="webhook">Modus: Webhook / API</option>
-        </select>
-        <input id="webhookUrl" placeholder="Optionele webhook URL (https://...)" />
-        <button class="primary" id="btnFlushQueue" type="button">Verwerk wachtrij</button>
-        <button id="btnClearQueue" type="button">Wis wachtrij</button>
-        <button id="btnExportJson" type="button">Exporteer JSON</button>
-        <button id="btnExportShareJson" type="button">Deelbare JSON</button>
-        <label class="row" style="border:1px solid var(--rule);padding:7px 11px;cursor:pointer;justify-content:center;background:var(--paper);">
-          Importeer JSON
-          <input type="file" id="jsonInput" accept="application/json,.json" style="display:none;" />
-        </label>
-        <button class="danger full" id="btnResetSw" type="button">Cache &amp; Service Worker opruimen</button>
-      </div>
-      <div id="importPreview"></div>
-      <div class="muted" id="syncQueueSummary" style="margin-top:8px;"></div>
-      <div class="diag-box" id="diagBox">Diagnose laden...</div>
-    </section>
-
-    <section class="card drawer" id="proDrawer">
-      <div class="between">
-        <div>
-          <div class="card-title">Gedaan? Pro</div>
-          <p class="muted" style="margin-top:2px;">Conflictscanner, sjablonen, weekdigest &amp; back-up.</p>
+        <div class="swatches" id="swatches"></div>
+        <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--line);">
+          <div class="card-title" style="margin-bottom:4px;">Sectie-volgorde</div>
+          <div id="orderList"></div>
         </div>
-        <span class="pill" id="proStatusBadge">Basis</span>
-      </div>
-      <div class="row" style="margin-top:8px;">
-        <button class="primary" id="btnTogglePro" type="button">Activeer test-Pro</button>
-        <button class="small" id="btnProBackupNow" type="button">Pro-back-up</button>
-        <button class="small" id="btnProDigest" type="button">Weekdigest</button>
-      </div>
-      <div id="proControlsBox" class="edit-box"></div>
-    </section>
+      </section>
 
-    <div class="sections-wrap" id="sectionsWrap"></div>
+      <section class="card drawer" id="syncDrawer">
+        <div class="card-title">Agenda-sync, back-up &amp; diagnose</div>
+        <div class="grid-form">
+          <select id="syncMode">
+            <option value="ics">Modus: .ics bestand (lokaal)</option>
+            <option value="webhook">Modus: Webhook / API</option>
+          </select>
+          <input id="webhookUrl" placeholder="Optionele webhook URL (https://...)" />
+          <button class="primary" id="btnFlushQueue" type="button">Verwerk wachtrij</button>
+          <button id="btnClearQueue" type="button">Wis wachtrij</button>
+          <button id="btnExportJson" type="button">Exporteer JSON</button>
+          <button id="btnExportShareJson" type="button">Deelbare JSON</button>
+          <label class="row" style="border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 12px;cursor:pointer;justify-content:center;background:var(--surface-2);">
+            Importeer JSON
+            <input type="file" id="jsonInput" accept="application/json,.json" style="display:none;" />
+          </label>
+          <button class="danger full" id="btnResetSw" type="button">Cache &amp; Service Worker opruimen</button>
+        </div>
+        <div id="importPreview"></div>
+        <div class="muted" id="syncQueueSummary" style="margin-top:8px;"></div>
+        <div class="diag-box" id="diagBox">Diagnose laden...</div>
+      </section>
+
+      <section class="card drawer" id="proDrawer">
+        <div class="between">
+          <div>
+            <div class="card-title">Gedaan? Pro</div>
+            <p class="muted" style="margin-top:2px;">Conflictscanner, sjablonen, weekdigest &amp; back-up.</p>
+          </div>
+          <span class="pill" id="proStatusBadge">Basis</span>
+        </div>
+        <div class="row" style="margin-top:8px;">
+          <button class="primary" id="btnTogglePro" type="button">Activeer test-Pro</button>
+          <button class="small" id="btnProBackupNow" type="button">Pro-back-up</button>
+          <button class="small" id="btnProDigest" type="button">Weekdigest</button>
+        </div>
+        <div id="proControlsBox" class="edit-box"></div>
+      </section>
+
+      <div class="sections-wrap" id="sectionsWrap"></div>
+    </div>
   </div>
 
   <nav class="mobile-dock" id="mobileDock" aria-label="Snelle navigatie"></nav>
@@ -1296,6 +1274,7 @@
             '</nav><main id="view"></main>';
         }
         wrap.querySelectorAll(".tab").forEach(function(t) { t.onclick = function() { state.tab = t.dataset.tab; saveState(); }; });
+        var navEl = wrap.querySelector("nav.tabs"); var railMount = document.getElementById("railNavMount"); if (navEl && railMount) { railMount.innerHTML = ""; railMount.appendChild(navEl); }
         var view = wrap.querySelector("#view");
         if (state.mode === "family") {
           if (state.tab === "klusjes") renderKlusjes(view);
