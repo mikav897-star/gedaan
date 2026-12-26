@@ -1,4 +1,4 @@
-const CACHE_NAME = "Gedaan? — v7";
+const CACHE_NAME = "Gedaan? — v8";
 const SHELL_ASSETS = [
   "./",
   "./index.html",
