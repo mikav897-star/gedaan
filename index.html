@@ -135,7 +135,13 @@
       padding: 8px 12px;
       outline: none;
     }
-    input:focus, select:focus { border-color: var(--accent); }
+    input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+    button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .card { transition: border-color 0.16s ease, box-shadow 0.16s ease; }
+    .card:hover { border-color: color-mix(in srgb, var(--accent) 32%, var(--line)); }
     button { cursor: pointer; font-weight: 600; transition: background 0.14s ease, border-color 0.14s ease; }
     button:hover { border-color: var(--accent); }
     button.ghost { background: transparent; }
@@ -421,6 +427,8 @@
             <option value="webhook">Modus: Webhook / API</option>
           </select>
           <input id="webhookUrl" placeholder="Optionele webhook URL (https://...)" />
+          <input id="webhookToken" type="password" placeholder="Optionele Bearer token (optioneel)" />
+          <button id="btnTestWebhook" type="button">Test verbinding</button>
           <button class="primary" id="btnFlushQueue" type="button">Verwerk wachtrij</button>
           <button id="btnClearQueue" type="button">Wis wachtrij</button>
           <button id="btnExportJson" type="button">Exporteer JSON</button>
@@ -548,7 +556,10 @@
         editingAgendaId: null,
         editingHabitId: null,
         createKind: "proposal",
-        syncConfig: { mode: "ics", webhookUrl: "" },
+        syncConfig: { mode: "ics", webhookUrl: "", token: "" },
+        notes: [
+          { id: "n1", title: "Werk & planning", body: "Belangrijke afspraken en losse notities voor deze week.", updatedAt: todayStr }
+        ],
         pendingCalendarSync: [],
         habits: [
           { id: "h1", title: "Deur op slot", cadence: "Dagelijks", category: "Thuis", priority: "Hoog", doneAt: "08:12", streak: 4 },
@@ -657,8 +668,10 @@
             createKind: p.createKind || "proposal",
             syncConfig: {
               mode: (p.syncConfig && p.syncConfig.mode) || "ics",
-              webhookUrl: (p.syncConfig && p.syncConfig.webhookUrl) || ""
+              webhookUrl: (p.syncConfig && p.syncConfig.webhookUrl) || "",
+              token: (p.syncConfig && p.syncConfig.token) || ""
             },
+            notes: Array.isArray(p.notes) ? p.notes : base.notes,
             pendingCalendarSync: Array.isArray(p.pendingCalendarSync) ? p.pendingCalendarSync : [],
             habits: Array.isArray(p.habits) ? p.habits : base.habits,
             agenda: Array.isArray(p.agenda) ? p.agenda : base.agenda,
@@ -727,7 +740,7 @@
       }
 
       function armUndo(label) {
-        undoSnapshot = JSON.stringify({ habits: state.habits, agenda: state.agenda, items: state.items, family: state.family });
+        undoSnapshot = JSON.stringify({ habits: state.habits, agenda: state.agenda, items: state.items, family: state.family, notes: state.notes });
         showToast(label, true);
       }
 
@@ -749,6 +762,7 @@
           var snap = JSON.parse(undoSnapshot);
           state.habits = snap.habits; state.agenda = snap.agenda; state.items = snap.items;
           if (snap.family) state.family = snap.family;
+          if (snap.notes) state.notes = snap.notes;
           undoSnapshot = null;
           document.getElementById("toast").classList.remove("show");
           saveState();
@@ -1117,16 +1131,17 @@
         setVal("densitySel", state.density);
         setVal("syncMode", state.syncConfig.mode);
         setVal("webhookUrl", state.syncConfig.webhookUrl);
+        setVal("webhookToken", state.syncConfig.token || "");
         var sub = document.getElementById("subStatus");
         if (sub) {
           var qCount = state.pendingCalendarSync.length;
           sub.textContent = (state.mode === "family" ? "Gezinsmodus" : "Persoonlijk") + " • " + (state.pro ? "Pro" : "Basis") + (qCount ? (" • " + qCount + " in wachtrij") : "");
         }
-        var qs = document.getElementById("syncQueueSummary");
+        var qs = document.getElementById("syncQueueSummary"); if (qs && state.syncConfig && state.syncConfig.lastStatus) { qs.dataset.lastStatus = state.syncConfig.lastStatus; }
         if (qs) {
           qs.textContent = state.pendingCalendarSync.length
             ? ("Wachtrij (" + state.pendingCalendarSync.length + "): " + state.pendingCalendarSync.slice(-3).map(function(q) { return q.action + " (" + q.status + ")"; }).join(" • "))
-            : "Geen openstaande sync-items.";
+            : (state.syncConfig && state.syncConfig.lastStatus ? ("Laatste test: " + state.syncConfig.lastStatus) : "Geen openstaande sync-items.");
         }
         var hw = state.homeWidgets || {};
         var kpiEl = document.getElementById("kpiStrip");
@@ -1271,6 +1286,7 @@
             '<button class="tab ' + (state.tab === "vandaag" ? "active" : "") + '" type="button" data-tab="vandaag">Vandaag</button>' +
             '<button class="tab ' + (state.tab === "agenda" ? "active" : "") + '" type="button" data-tab="agenda">Agenda</button>' +
             '<button class="tab ' + (state.tab === "samen" ? "active" : "") + '" type="button" data-tab="samen">Samen</button>' +
+            '<button class="tab ' + (state.tab === "notities" ? "active" : "") + '" type="button" data-tab="notities">Notities</button>' +
             '</nav><main id="view"></main>';
         }
         wrap.querySelectorAll(".tab").forEach(function(t) { t.onclick = function() { state.tab = t.dataset.tab; saveState(); }; });
@@ -1285,6 +1301,7 @@
           if (state.tab === "home") renderHome(view);
           else if (state.tab === "vandaag") renderVandaag(view);
           else if (state.tab === "agenda") renderAgenda(view);
+          else if (state.tab === "notities") renderNotities(view);
           else renderSamen(view);
         }
         return wrap;
@@ -2226,11 +2243,23 @@
       };
       document.getElementById("syncMode").onchange = function(e) { state.syncConfig.mode = e.target.value; saveState(); };
       document.getElementById("webhookUrl").onchange = function(e) { state.syncConfig.webhookUrl = e.target.value.trim(); saveState(); };
+      document.getElementById("webhookToken").onchange = function(e) { state.syncConfig.token = e.target.value.trim(); saveState(); };
+      document.getElementById("btnTestWebhook").onclick = function() {
+        var url = (state.syncConfig.webhookUrl || "").trim();
+        if (!url) { showToast("Vul eerst een webhook URL in"); return; }
+        var headers = { "Content-Type": "application/json" };
+        if (state.syncConfig.token) headers["Authorization"] = "Bearer " + state.syncConfig.token;
+        fetch(url, { method: "POST", headers: headers, body: JSON.stringify({ ping: true, app: "Gedaan?", ts: new Date().toISOString() }) })
+          .then(function(res) { if (!res.ok) throw new Error("HTTP " + res.status); state.syncConfig.lastStatus = "OK (" + res.status + ") • " + new Date().toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }); saveState(); showToast("Verbinding geslaagd (" + res.status + ")"); })
+          .catch(function() { state.syncConfig.lastStatus = "Mislukt • " + new Date().toLocaleTimeString("nl-NL", { hour: "2-digit", minute: "2-digit" }); saveState(); showToast("Verbinding mislukt (CORS/URL)"); });
+      };
       document.getElementById("btnClearQueue").onclick = function() { state.pendingCalendarSync = []; showToast("Wachtrij gewist"); saveState(); };
       document.getElementById("btnFlushQueue").onclick = function() {
         if (!state.pendingCalendarSync.length) { showToast("Geen items in wachtrij"); return; }
         if (state.syncConfig.mode === "webhook" && state.syncConfig.webhookUrl) {
-          fetch(state.syncConfig.webhookUrl, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ queue: state.pendingCalendarSync }) })
+          var headers = { "Content-Type": "application/json" };
+          if (state.syncConfig.token) headers["Authorization"] = "Bearer " + state.syncConfig.token;
+          fetch(state.syncConfig.webhookUrl, { method: "POST", headers: headers, body: JSON.stringify({ queue: state.pendingCalendarSync, sentAt: new Date().toISOString() }) })
             .then(function(res) { if (!res.ok) throw new Error("HTTP"); state.pendingCalendarSync = []; showToast("Webhook gesynchroniseerd"); saveState(); })
             .catch(function() { showToast("Webhook mislukt"); });
         } else {
@@ -2238,6 +2267,81 @@
           showToast("Gebruik .ics-knoppen per afspraak"); saveState();
         }
       };
+
+      var noteSearchQuery = "";
+      var editingNoteId = null;
+      function renderNotities(view) {
+        var notes = Array.isArray(state.notes) ? state.notes : [];
+        var q = String(noteSearchQuery || "").trim().toLowerCase();
+        var filtered = notes.filter(function(n) {
+          if (!q) return true;
+          return String(n.title || "").toLowerCase().indexOf(q) >= 0 || String(n.body || "").toLowerCase().indexOf(q) >= 0;
+        });
+        view.innerHTML =
+          '<div class="card" style="margin-bottom:var(--gap);">' +
+          '<div class="between"><strong class="card-title">Notities</strong><span class="pill">' + filtered.length + '/' + notes.length + '</span></div>' +
+          '<div class="grid-form" style="margin-top:10px;">' +
+          '<input id="noteTitle" placeholder="Titel (bijv. Klus / Boodschappen)" />' +
+          '<button type="button" class="primary" id="addNoteBtn">Opslaan</button>' +
+          '<textarea id="noteBody" class="full" rows="3" placeholder="Schrijf je notitie..." style="width:100%;font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 12px;resize:vertical;"></textarea>' +
+          '</div>' +
+          '<div class="toolbar-row"><input type="search" id="noteSearch" placeholder="Zoek in notities..." value="' + escapeHtml(noteSearchQuery) + '" /></div>' +
+          '</div>' +
+          '<div class="card">' +
+          (filtered.map(function(n) {
+            var isEd = editingNoteId === n.id;
+            return '<div class="check-item"><div style="flex:1;min-width:200px;">' +
+              '<div class="row"><strong>' + escapeHtml(n.title) + '</strong><span class="muted">' + escapeHtml(n.updatedAt || todayStr) + '</span></div>' +
+              (isEd
+                ? '<div class="grid-form" style="margin-top:8px;">' +
+                    '<input id="edNoteTitle" class="full" value="' + escapeHtml(n.title) + '" />' +
+                    '<textarea id="edNoteBody" class="full" rows="3" style="width:100%;font:inherit;color:var(--ink);background:var(--surface-2);border:1px solid var(--line);border-radius:var(--radius-sm);padding:8px 12px;resize:vertical;">' + escapeHtml(n.body) + '</textarea>' +
+                    '<button type="button" class="small primary" id="saveNoteBtn">Opslaan</button>' +
+                    '<button type="button" class="small" id="cancelNoteBtn">Annuleren</button>' +
+                  '</div>'
+                : '<div class="muted" style="margin-top:4px;white-space:pre-wrap;">' + escapeHtml(n.body) + '</div>') +
+              '</div>' +
+              '<div class="row"><button type="button" class="small" data-ed-note="' + escapeHtml(n.id) + '">Bewerk</button>' +
+              '<button type="button" class="small danger" data-del-note="' + escapeHtml(n.id) + '">×</button></div></div>';
+          }).join("") || '<div class="muted">Geen notities gevonden.</div>') +
+          '</div>';
+        var ns = view.querySelector("#noteSearch");
+        if (ns) ns.oninput = function(e) { noteSearchQuery = e.target.value; render(); };
+        view.querySelector("#addNoteBtn").onclick = function() {
+          var title = (view.querySelector("#noteTitle").value || "").trim() || "Notitie";
+          var body = (view.querySelector("#noteBody").value || "").trim();
+          if (!body) return;
+          state.notes = [{ id: "n_" + Date.now(), title: title, body: body, updatedAt: todayStr }].concat(notes);
+          saveState();
+          showToast("Notitie opgeslagen");
+        };
+        view.querySelectorAll("[data-ed-note]").forEach(function(b) {
+          b.onclick = function() { editingNoteId = editingNoteId === b.dataset.edNote ? null : b.dataset.edNote; render(); };
+        });
+        var saveNote = view.querySelector("#saveNoteBtn");
+        if (saveNote) {
+          saveNote.onclick = function() {
+            var n = (state.notes || []).find(function(x) { return x.id === editingNoteId; });
+            if (!n) return;
+            armUndo("Notitie bijgewerkt");
+            n.title = (view.querySelector("#edNoteTitle").value || "").trim() || n.title;
+            n.body = (view.querySelector("#edNoteBody").value || "").trim() || n.body;
+            n.updatedAt = todayStr;
+            editingNoteId = null;
+            saveState();
+            showToast("Notitie bijgewerkt");
+          };
+        }
+        var cancelNote = view.querySelector("#cancelNoteBtn");
+        if (cancelNote) cancelNote.onclick = function() { editingNoteId = null; render(); };
+        view.querySelectorAll("[data-del-note]").forEach(function(b) {
+          b.onclick = function() {
+            armUndo("Notitie verwijderd");
+            state.notes = (state.notes || []).filter(function(x) { return x.id !== b.dataset.delNote; });
+            saveState();
+          };
+        });
+      }
       document.getElementById("btnExportJson").onclick = function() {
         downloadBlob(JSON.stringify(state, null, 2), "application/json", "gedaan-backup-" + todayStr + ".json");
         showToast("JSON-back-up gedownload");
