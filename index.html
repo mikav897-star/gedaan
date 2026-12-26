@@ -113,6 +113,20 @@
       .tabs.four { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <style>
+    .live-map-box {
+      width: 100%; height: 260px; border-radius: var(--radius-sm);
+      border: 1px solid var(--border); overflow: hidden; background: var(--surface-2);
+      margin-top: 10px;
+    }
+    .live-map-fallback {
+      padding: 14px; border-radius: var(--radius-sm); background: var(--surface-2);
+      border: 1px solid var(--border); font-size: 0.85rem; color: var(--muted);
+      margin-top: 10px;
+    }
+  </style>
 </head>
 <body>
   <div class="app">
@@ -240,7 +254,8 @@
               { id: "r1", date: t, time: "17:30", title: "Voetbal", child: "Kind 1", driver: "Ouder 1" }
             ],
             checkIns: [],
-            approvals: []
+            approvals: [],
+            liveShares: []
           }
         };
       }
@@ -250,6 +265,19 @@
         state = Object.assign(defaultState(), JSON.parse(localStorage.getItem(KEY) || "{}"));
       } catch (e) {
         state = defaultState();
+      }
+
+      var liveWatchId = null;
+      var liveWatchProfileId = null;
+      var leafletMap = null;
+      var leafletMarkers = [];
+
+      function stopLiveWatch() {
+        if (liveWatchId !== null && navigator.geolocation && navigator.geolocation.clearWatch) {
+          try { navigator.geolocation.clearWatch(liveWatchId); } catch (e) {}
+        }
+        liveWatchId = null;
+        liveWatchProfileId = null;
       }
 
       function save() {
@@ -465,6 +493,61 @@
             }
             save();
           };
+          var activeLive = (state.family.liveShares || []).filter(function (ls) {
+            return ls.active && Date.now() < ls.expiresAt;
+          });
+          var myLive = activeLive.find(function (ls) { return ls.who === prof.name; });
+
+          var liveCardHtml =
+            '<div class="card" style="margin-bottom:12px;">' +
+            '<div class="between"><strong>In-app kaart &amp; livelocatie</strong>' +
+            '<span class="pill ' + (activeLive.length ? '' : 'warn') + '">' + activeLive.length + ' actief</span></div>' +
+            '<div class="row" style="margin-top:10px;">' +
+            (myLive
+              ? '<button type="button" class="danger small" id="stopLiveBtn">Stop mijn livelocatie</button>'
+              : '<select id="liveMinutes"><option value="15">15 min delen</option><option value="30" selected>30 min delen</option><option value="60">60 min delen</option><option value="120">2 uur delen</option></select>' +
+                '<button type="button" class="primary small" id="startLiveBtn">Start livelocatie</button>') +
+            '<button type="button" class="small" id="simLiveBtn">Test-locatie (Renkum)</button>' +
+            '</div>' +
+            '<div id="liveMap" class="live-map-box"></div>' +
+            '<div id="liveMapFallback" class="live-map-fallback" style="display:none;">Kaarttegels niet geladen (offline). Actieve posities: ' +
+            (activeLive.map(function (ls) { return esc(ls.who) + ' (' + ls.lat + ', ' + ls.lng + ')'; }).join(' • ') || 'geen') +
+            '</div>' +
+            (activeLive.length
+              ? '<div style="margin-top:10px;">' + activeLive.map(function (ls) {
+                  var minsLeft = Math.max(1, Math.ceil((ls.expiresAt - Date.now()) / 60000));
+                  return '<div class="item"><div><strong>' + esc(ls.who) + '</strong> <span class="pill">Live • ' + minsLeft + 'm</span>' +
+                    (ls.dest ? ' <span class="muted">' + esc(ls.dest) + '</span>' : '') +
+                    '<div class="muted">GPS: ' + ls.lat + ', ' + ls.lng + ' (±' + (ls.acc || 0) + 'm)</div></div>' +
+                    '<a class="small" target="_blank" rel="noopener" href="https://www.openstreetmap.org/?mlat=' + ls.lat + '&mlon=' + ls.lng + '#map=15/' + ls.lat + '/' + ls.lng + '">OSM</a></div>';
+                }).join('') + '</div>'
+              : '<div class="muted" style="margin-top:8px;">Geen actieve livelocaties. Start livelocatie of keur een weggaan-verzoek goed met locatie.</div>') +
+            '</div>';
+
+          // Insert liveCardHtml right before Recent check-ins card
+          v.innerHTML = v.innerHTML.replace(
+            '<div class="card"><strong>Recente check-ins</strong>',
+            liveCardHtml + '<div class="card"><strong>Recente check-ins</strong>'
+          );
+
+          // Re-bind sendCi & data-dec after innerHTML replace
+          v.querySelector("#sendCi").onclick = function () {
+            var type = v.querySelector("#ciType").value;
+            var dest = v.querySelector("#ciDest").value.trim();
+            var eta = v.querySelector("#ciEta").value;
+            var id = "ci_" + Date.now();
+            var isLeave = type === "leaving";
+            state.family.checkIns.push({ id: id, who: prof.name, type: type, dest: dest, eta: eta, status: isLeave ? "pending" : "arrived", coords: null, note: "", decidedBy: "" });
+            if (isLeave) {
+              state.family.approvals.push({ id: "pa_" + Date.now(), checkInId: id, status: "pending" });
+              notify("Check-in verzoek", prof.name + " wil weggaan");
+              toast("Verzoek naar ouder gestuurd");
+            } else {
+              notify("Thuis aangekomen", prof.name + " is thuis");
+              toast("Aankomst gemeld");
+            }
+            save();
+          };
           v.querySelectorAll("[data-dec]").forEach(function (b) {
             b.onclick = function () {
               var parts = b.dataset.dec.split(":");
@@ -473,6 +556,14 @@
               var finish = function (coords, note) {
                 ci.status = parts[1]; ci.coords = coords; ci.note = note; ci.decidedBy = prof.name;
                 if (pa) pa.status = "done";
+                if (parts[1] === "approved_loc" && coords) {
+                  state.family.liveShares = (state.family.liveShares || []).filter(function (x) { return x.who !== ci.who; });
+                  state.family.liveShares.push({
+                    id: "ls_" + Date.now(), who: ci.who, dest: ci.dest || "",
+                    lat: coords.lat, lng: coords.lng, acc: coords.acc || 0,
+                    active: true, updatedAt: Date.now(), expiresAt: Date.now() + 30 * 60 * 1000
+                  });
+                }
                 notify("Ouder-reactie", prof.name + ": " + parts[1]);
                 save();
                 toast("Reactie opgeslagen");
@@ -483,6 +574,96 @@
               } else finish(null, "");
             };
           });
+
+          var startBtn = v.querySelector("#startLiveBtn");
+          if (startBtn) {
+            startBtn.onclick = function () {
+              var mins = Number((v.querySelector("#liveMinutes") && v.querySelector("#liveMinutes").value) || 30);
+              var dest = (v.querySelector("#ciDest") && v.querySelector("#ciDest").value.trim()) || "";
+              if (!navigator.geolocation || !navigator.geolocation.watchPosition) {
+                toast("Geen live GPS op dit apparaat");
+                return;
+              }
+              stopLiveWatch();
+              liveWatchProfileId = prof.name;
+              toast("Livelocatie gestart (" + mins + " min)");
+              liveWatchId = navigator.geolocation.watchPosition(
+                function (pos) {
+                  var lat = Number(pos.coords.latitude.toFixed(5));
+                  var lng = Number(pos.coords.longitude.toFixed(5));
+                  var acc = Math.round(pos.coords.accuracy || 0);
+                  state.family.liveShares = (state.family.liveShares || []).filter(function (x) { return x.who !== prof.name; });
+                  state.family.liveShares.push({
+                    id: "ls_" + prof.name, who: prof.name, dest: dest,
+                    lat: lat, lng: lng, acc: acc,
+                    active: true, updatedAt: Date.now(), expiresAt: Date.now() + mins * 60 * 1000
+                  });
+                  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+                  mountLiveMap(activeLive.concat([{ who: prof.name, dest: dest, lat: lat, lng: lng, acc: acc }]));
+                },
+                function () { toast("Live GPS geweigerd of niet beschikbaar"); },
+                { enableHighAccuracy: true, timeout: 10000, maximumAge: 5000 }
+              );
+            };
+          }
+          var stopBtn = v.querySelector("#stopLiveBtn");
+          if (stopBtn) {
+            stopBtn.onclick = function () {
+              stopLiveWatch();
+              state.family.liveShares = (state.family.liveShares || []).map(function (x) {
+                return x.who === prof.name ? Object.assign({}, x, { active: false }) : x;
+              });
+              save();
+              toast("Livelocatie gestopt");
+            };
+          }
+          var simBtn = v.querySelector("#simLiveBtn");
+          if (simBtn) {
+            simBtn.onclick = function () {
+              var lat = 51.9965 + (Math.random() - 0.5) * 0.01;
+              var lng = 5.7478 + (Math.random() - 0.5) * 0.01;
+              state.family.liveShares = (state.family.liveShares || []).filter(function (x) { return x.who !== prof.name; });
+              state.family.liveShares.push({
+                id: "ls_" + Date.now(), who: prof.name, dest: "Testroute Renkum",
+                lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)), acc: 15,
+                active: true, updatedAt: Date.now(), expiresAt: Date.now() + 30 * 60 * 1000
+              });
+              save();
+              toast("Test-livelocatie geplaatst");
+            };
+          }
+
+          function mountLiveMap(points) {
+            var mapEl = document.getElementById("liveMap");
+            var fbEl = document.getElementById("liveMapFallback");
+            if (!mapEl) return;
+            var fallbackCoords = points && points.length ? [points[0].lat, points[0].lng] : [51.9965, 5.7478];
+            if (typeof L === "undefined" || !navigator.onLine) {
+              if (fbEl) fbEl.style.display = "block";
+              return;
+            }
+            if (fbEl) fbEl.style.display = "none";
+            if (leafletMap) {
+              try { leafletMap.remove(); } catch (e) {}
+              leafletMap = null;
+            }
+            leafletMap = L.map(mapEl).setView(fallbackCoords, points && points.length ? 14 : 12);
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+              maxZoom: 19,
+              attribution: "&copy; OpenStreetMap"
+            }).addTo(leafletMap);
+            leafletMarkers = [];
+            (points || []).forEach(function (pt) {
+              var m = L.marker([pt.lat, pt.lng]).addTo(leafletMap);
+              m.bindPopup("<strong>" + esc(pt.who) + "</strong><br>" + esc(pt.dest || "Live positie"));
+              leafletMarkers.push(m);
+            });
+            if (points && points.length > 1) {
+              var group = L.featureGroup(leafletMarkers);
+              leafletMap.fitBounds(group.getBounds().pad(0.25));
+            }
+          }
+          mountLiveMap(activeLive);
         }
       }
 
