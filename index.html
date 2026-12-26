@@ -7,6 +7,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="Gedaan?" />
   <title>Gedaan? — Checks, Agenda, Samen &amp; Gezin</title>
+  <link rel="manifest" href="./manifest.json" />
   <style>
     :root {
       --bg: #080d0b;
@@ -202,9 +203,25 @@
       .kpi-val { font-size: 1.08rem; }
       .tabs.four { grid-template-columns: repeat(2, 1fr); }
     }
-  </style>
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  
+    .pro-banner {
+      margin-top: 10px; padding: 10px 12px; border-radius: var(--radius-sm);
+      background: var(--warn-soft); border: 1px solid rgba(245, 158, 11, 0.45);
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      font-size: 0.85rem;
+    }
+    .slot-chip {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 999px; background: var(--accent-soft); border: 1px solid var(--accent);
+      color: var(--accent); font-size: 0.78rem; font-weight: 700; margin-top: 6px;
+    }
+    .pro-gate-box {
+      margin-top: 10px; padding: 12px; border-radius: var(--radius-sm);
+      background: var(--surface-2); border: 1px dashed var(--accent);
+    }
+</style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" media="print" onload="this.media='all'" />
+  <script defer src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     .live-map-box {
       width: 100%; height: 270px; border-radius: var(--radius-sm);
@@ -374,6 +391,11 @@
           backupSchedule: "handmatig",
           lastBackupAt: "",
           digestEnabled: true,
+          remindersEnabled: true,
+          reminderLeadMin: 15,
+          licenseKey: "",
+          lastNotifiedKey: "",
+          autoBackupDays: 7,
           customTemplates: [
             { id: "tpl1", title: "Vaste avondroutine", cadence: "Dagelijks", category: "Thuis", priority: "Hoog" },
             { id: "tpl2", title: "Weekafsluiting & facturen", cadence: "Wekelijks", category: "Werk", priority: "Normaal" }
@@ -548,7 +570,12 @@
       }
 
       function saveState() {
-        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (err) {}
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (err) {
+          lastError = "Opslag mislukt: " + (err && err.message ? err.message : "quota");
+          showToast("Opslag vol of geblokkeerd");
+        }
         applyTheme();
         render();
       }
@@ -1165,7 +1192,6 @@
           }
         };
       
-        var prof = activeFamilyProfile();
         var pendingApprovals = ((state.family && state.family.approvals) || []).filter(function(a) { return a.status === "pending"; });
         var activeLive = ((state.family && state.family.liveShares) || []).filter(function(ls) { return ls.active && Date.now() < ls.expiresAt; });
         var myLive = activeLive.find(function(ls) { return ls.who === prof.name; });
@@ -1419,6 +1445,14 @@
         var items = getAgendaForDate(state.selectedDate);
         view.innerHTML =
           '<div class="card" style="margin-bottom:var(--gap);">' +
+          (function() {
+            var conf = items.find(function(ev) { return hasTimeOverlap(items, ev); });
+            if (!conf) return "";
+            var slot = findFreeSlots(state.selectedDate, Number(conf.durationMin) || 60)[0];
+            if (!slot) return "";
+            return '<div class="pro-banner"><span><strong>Conflict:</strong> ' + escapeHtml(conf.time + " " + conf.title) + ' overlapt.</span>' +
+              '<button type="button" class="small primary" id="resolveConflictSlot" data-res-id="' + escapeHtml(conf.id) + '" data-res-time="' + slot + '">Verplaats naar ' + slot + '</button></div>';
+          })() +
           '<div class="between"><strong class="card-title">Dagplanner (' + escapeHtml(state.selectedDate) + ')</strong><div class="row">' +
           '<input type="date" id="agendaDate" value="' + escapeHtml(state.selectedDate) + '" />' +
           '<label class="row small" style="border:1px solid var(--border);border-radius:10px;padding:6px 10px;cursor:pointer;background:var(--surface-2);">Import .ics<input type="file" id="icsInput" accept=".ics,text/calendar" style="display:none;" /></label></div></div>' +
@@ -1446,6 +1480,18 @@
           var file = e.target.files && e.target.files[0]; if (!file) return;
           file.text().then(function(txt) { var res = importIcsEvents(txt); showToast(".ics: " + res.added + " nieuw van " + res.total); saveState(); });
         };
+        var resBtn = view.querySelector("#resolveConflictSlot");
+        if (resBtn) {
+          resBtn.onclick = function() {
+            var ev = state.agenda.find(function(x) { return x.id === resBtn.dataset.resId; });
+            if (!ev) return;
+            ev.time = resBtn.dataset.resTime;
+            ev.sequence = Number(ev.sequence || 0) + 1;
+            queueCalendarSync("update", ev);
+            saveState();
+            showToast("Conflict verplaatst naar " + ev.time);
+          };
+        }
         view.querySelector("#addAg").onclick = function() {
           var title = view.querySelector("#agTitle").value.trim(); if (!title) return;
           var entry = {
@@ -1634,8 +1680,17 @@
             var iC = Array.isArray(parsed.items) ? parsed.items.length : 0;
             box.innerHTML = '<div class="preview-box"><strong>Import-preview:</strong> ' + hC + ' checks • ' + aC + ' afspraken • ' + iC + ' Samen-items<div class="row" style="margin-top:8px;"><button type="button" class="small primary" id="confirmImport">Herstellen</button><button type="button" class="small" id="cancelImport">Annuleren</button></div></div>';
             document.getElementById("confirmImport").onclick = function() {
+              if (!Array.isArray(pendingImport.habits) || !Array.isArray(pendingImport.agenda) || !Array.isArray(pendingImport.items)) {
+                showToast("Import mist verplichte lijsten (habits/agenda/items)");
+                return;
+              }
               armUndo("Vóór import opgeslagen");
-              state = Object.assign({}, cloneDefault(), pendingImport);
+              var baseImp = cloneDefault();
+              state = Object.assign({}, baseImp, pendingImport, {
+                syncConfig: Object.assign({}, baseImp.syncConfig, pendingImport.syncConfig || {}),
+                proFeatures: Object.assign({}, baseImp.proFeatures, pendingImport.proFeatures || {}),
+                family: Object.assign({}, baseImp.family, pendingImport.family || {})
+              });
               pendingImport = null; box.innerHTML = ""; saveState(); showToast("Back-up hersteld");
             };
             document.getElementById("cancelImport").onclick = function() { pendingImport = null; box.innerHTML = ""; };
@@ -1656,6 +1711,61 @@
         });
       };
       
+      
+      function findFreeSlots(ds, durationMin) {
+        var dur = Number(durationMin) || 60;
+        var evs = getAgendaForDate(ds);
+        var busy = evs.map(function(e) {
+          var s = timeToMin(e.time);
+          return { s: s, e: s + (Number(e.durationMin) || 60) };
+        }).sort(function(a, b) { return a.s - b.s; });
+        var slots = [];
+        var cursor = 8 * 60;
+        var dayEnd = 21 * 60;
+        for (var i = 0; i < busy.length && slots.length < 3; i++) {
+          if (busy[i].s - cursor >= dur) {
+            var hh = String(Math.floor(cursor / 60)).padStart(2, "0");
+            var mm = String(cursor % 60).padStart(2, "0");
+            slots.push(hh + ":" + mm);
+          }
+          cursor = Math.max(cursor, busy[i].e + 15);
+        }
+        if (slots.length < 3 && dayEnd - cursor >= dur) {
+          var hh2 = String(Math.floor(cursor / 60)).padStart(2, "0");
+          var mm2 = String(cursor % 60).padStart(2, "0");
+          slots.push(hh2 + ":" + mm2);
+        }
+        return slots;
+      }
+
+      function runReminderCheck() {
+        var pf = state.proFeatures || {};
+        if (!state.pro || !pf.remindersEnabled) return;
+        var now = new Date();
+        var nowMin = now.getHours() * 60 + now.getMinutes();
+        var lead = Number(pf.reminderLeadMin) || 15;
+        var evs = getAgendaForDate(todayStr);
+        for (var i = 0; i < evs.length; i++) {
+          var ev = evs[i];
+          var diff = timeToMin(ev.time) - nowMin;
+          var key = todayStr + "_" + ev.id + "_" + ev.time;
+          if (diff >= 0 && diff <= lead && pf.lastNotifiedKey !== key) {
+            pf.lastNotifiedKey = key;
+            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+            if ("Notification" in window && Notification.permission === "granted") {
+              try { new Notification("Gedaan? Pro herinnering", { body: ev.time + " — " + ev.title }); } catch (e) {}
+            }
+            showToast("Herinnering: " + ev.time + " " + ev.title);
+            break;
+          }
+        }
+      }
+
+      function validateLicenseKey(raw) {
+        var clean = String(raw || "").trim().toUpperCase();
+        return /^GEDAAN-PRO-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(clean);
+      }
+
       function buildWeekDigestText() {
         var openHabits = state.habits.filter(function(h) { return !h.doneAt; }).length;
         var upcoming = [];
@@ -1769,6 +1879,84 @@
             saveState();
           };
         });
+
+        var gate = document.createElement("div");
+        gate.className = "pro-gate-box";
+        var slots = findFreeSlots(state.selectedDate, 60);
+        gate.innerHTML =
+          '<div class="between"><strong>Pro-licentie &amp; automatische herinneringen</strong><span class="pill">' + (state.pro ? "Ontgrendeld" : "Preview") + '</span></div>' +
+          '<div class="grid-form" style="margin-top:8px;">' +
+            '<input id="proLicInput" placeholder="Sleutel (bijv. GEDAAN-PRO-TEST-2026)" value="' + escapeHtml(pf.licenseKey || "") + '" />' +
+            '<button type="button" class="small primary" id="proLicActivate">Activeer sleutel</button>' +
+            '<label class="row" style="justify-content:space-between;background:var(--surface);padding:8px 10px;border-radius:var(--radius-sm);border:1px solid var(--border);">' +
+              '<span>Meldingen</span>' +
+              '<input type="checkbox" id="pfReminders" ' + (pf.remindersEnabled !== false ? "checked" : "") + ' />' +
+            '</label>' +
+            '<select id="pfLeadMin">' +
+              '<option value="5" ' + (Number(pf.reminderLeadMin) === 5 ? "selected" : "") + '>5 min vooraf</option>' +
+              '<option value="15" ' + (Number(pf.reminderLeadMin || 15) === 15 ? "selected" : "") + '>15 min vooraf</option>' +
+              '<option value="30" ' + (Number(pf.reminderLeadMin) === 30 ? "selected" : "") + '>30 min vooraf</option>' +
+              '<option value="60" ' + (Number(pf.reminderLeadMin) === 60 ? "selected" : "") + '>60 min vooraf</option>' +
+            '</select>' +
+            '<button type="button" class="small full" id="proTestNotify">Test herinneringsmelding &amp; toestemming</button>' +
+          '</div>' +
+          '<div style="margin-top:10px;">' +
+            '<div class="muted"><strong>Slimme vrije tijdsloten (' + escapeHtml(state.selectedDate) + '):</strong></div>' +
+            '<div class="row">' + slots.map(function(sl) {
+              return '<button type="button" class="slot-chip" data-quick-slot="' + sl + '">+ ' + sl + ' (60m)</button>';
+            }).join("") + '</div>' +
+          '</div>';
+        box.appendChild(gate);
+
+        var licBtn = gate.querySelector("#proLicActivate");
+        if (licBtn) {
+          licBtn.onclick = function() {
+            var val = (gate.querySelector("#proLicInput").value || "").trim().toUpperCase();
+            state.proFeatures.licenseKey = val;
+            if (validateLicenseKey(val) || val === "TEST-PRO") {
+              state.pro = true;
+              saveState();
+              showToast("Gedaan? Pro geactiveerd");
+            } else {
+              saveState();
+              showToast("Gebruik GEDAAN-PRO-XXXX-XXXX of TEST-PRO");
+            }
+          };
+        }
+        var remEl = gate.querySelector("#pfReminders");
+        if (remEl) remEl.onchange = function() { state.proFeatures.remindersEnabled = remEl.checked; saveState(); };
+        var leadEl = gate.querySelector("#pfLeadMin");
+        if (leadEl) leadEl.onchange = function() { state.proFeatures.reminderLeadMin = Number(leadEl.value) || 15; saveState(); };
+        var testNotif = gate.querySelector("#proTestNotify");
+        if (testNotif) {
+          testNotif.onclick = function() {
+            if ("Notification" in window && Notification.permission === "default") {
+              Notification.requestPermission().then(function(perm) {
+                if (perm === "granted") new Notification("Gedaan? Pro", { body: "Herinneringen staan aan." });
+                showToast("Meldingstoestemming: " + perm);
+              });
+            } else if ("Notification" in window && Notification.permission === "granted") {
+              new Notification("Gedaan? Pro", { body: "Testmelding geslaagd." });
+              showToast("Testmelding verstuurd");
+            } else {
+              showToast("In-app herinnering actief");
+            }
+          };
+        }
+        gate.querySelectorAll("[data-quick-slot]").forEach(function(b) {
+          b.onclick = function() {
+            var sl = b.dataset.quickSlot;
+            var entry = {
+              id: "a_" + Date.now(), uid: "gedaan-" + Date.now() + "@local", sequence: 0,
+              date: state.selectedDate, time: sl, durationMin: 60, repeat: "none",
+              location: "", title: "Vrij tijdslot (Pro)", tag: "Pro", source: "pro-slot"
+            };
+            state.agenda.push(entry);
+            queueCalendarSync("create", entry);
+            saveState();
+            showToast("Afspraak gepland om " + sl);
+          };
+        });
       }
 
       document.getElementById("btnTogglePro").onclick = function() {
@@ -1791,8 +1979,15 @@
         }
       };
 
+      if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1")) {
+        window.addEventListener("load", function() {
+          navigator.serviceWorker.register("./sw.js").catch(function() {});
+        });
+      }
       applyTheme();
       render();
+      runReminderCheck();
+      setInterval(runReminderCheck, 60000);
     })();
   </script>
 </body>
